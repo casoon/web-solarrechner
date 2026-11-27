@@ -35,7 +35,7 @@ export default defineConfig({
     }),
     siteFiles({
       sitemap: { audit: { warnOnEmpty: true, errorOnDuplicates: true } },
-      robots: { preset: 'citationFriendly', disallow: ['/api/'] },
+      robots: { preset: 'openToAi', groups: { unknownAi: 'disallow' }, disallow: ['/api/'] },
       llms: {
         title: 'Solarrechner',
         description:

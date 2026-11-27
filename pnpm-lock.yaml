@@ -25,8 +25,8 @@ catalogs:
       specifier: ^0.9.3
       version: 0.9.3
     '@casoon/astro-site-files':
-      specifier: ^0.7.1
-      version: 0.7.1
+      specifier: ^0.8.0
+      version: 0.8.0
     '@casoon/astro-speed-measure':
       specifier: ^0.4.0
       version: 0.4.0
@@ -123,7 +123,7 @@ importers:
         version: 9.1.1(@types/node@24.19.2)(astro@7.4.2(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(esbuild@0.28.2)(jiti@2.7.0)(svelte@5.57.2)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
       '@casoon/astro-site-files':
         specifier: 'catalog:'
-        version: 0.7.1(astro@7.4.2(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 0.8.0(astro@7.4.2(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       '@casoon/astro-speed-measure':
         specifier: 'catalog:'
         version: 0.4.0(astro@7.4.2(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -462,8 +462,8 @@ packages:
     peerDependencies:
       astro: ^5.0.0 || ^6.0.0 || ^7.0.0
 
-  '@casoon/astro-site-files@0.7.1':
-    resolution: {integrity: sha512-BGEl/qs5S5+gAimM1hq/EsGslBhbvc/pzNWgHP4Y+1cTC98c5SGlF98NoeusCyGaHPR1LPKC3dSKTr1jdedo1w==}
+  '@casoon/astro-site-files@0.8.0':
+    resolution: {integrity: sha512-QvgxWwyls+/IKiH7FmowFaBPtfk/nXNPFCtiDB6VYuxmrMqaK8s+NgfbBHVtHX1VI1FRV5Oj23xYy5X9PDwBTg==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
       astro: '>=6.0.0'
@@ -3117,7 +3117,7 @@ snapshots:
     dependencies:
       astro: 7.4.2(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
 
-  '@casoon/astro-site-files@0.7.1(astro@7.4.2(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))':
+  '@casoon/astro-site-files@0.8.0(astro@7.4.2(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))':
     optionalDependencies:
       astro: 7.4.2(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
 

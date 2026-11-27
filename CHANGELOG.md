@@ -40,6 +40,7 @@ und [Semantic Versioning](https://semver.org/lang/de/). Vor 1.0 kann sich der Fu
 
 ### Changed
 
+- **SEO:** robots.txt mit Preset `openToAi` aus `@casoon/astro-site-files` 0.8.0: KI-Suche, Nutzerabrufe, Training und Archive erlaubt, nur KI-Scraper ohne veröffentlichte Crawler-Regeln gesperrt; `/api/` bleibt gesperrt.
 - **Oberfläche:** Auf schmalen Bildschirmen steht die Navigation in einer scrollbaren Zeile; auf Leseseiten markiert die Abschnittsnavigation den gelesenen Abschnitt, Sprünge scrollen weich.
 - **Rechner:** Der Puffer im Autoakku ist mit 20 kWh vorbelegt statt mit 0, das beim Tagesladen nur einen Tagesbedarf je Heimtag aus der Sonne zuließ; der Vergleich „Auto oder Speicher als Puffer?“ rechnet beide Tageszeilen mit demselben Puffer.
 - **Export:** Die Strompreis-Szenarien stehen auf einer eigenen Seite „Strompreis und Vergütung“, die Annahmen nennen Wallbox-Art und ob der Speicher ins Auto lädt.

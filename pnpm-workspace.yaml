@@ -11,6 +11,9 @@ allowBuilds:
 
 # A new version installs only after it has been public for a day.
 minimumReleaseAge: 1440
+# Own package, released the same day for the robots.txt switch.
+minimumReleaseAgeExclude:
+  - "@casoon/astro-site-files@0.8.0"
 
 # GHSA-gcqx-w48m-w2h4 (deepmerge <=4.3.1, low): no patched release on npm. The only path is
 # @sveltejs/vite-plugin-svelte merging the project's own Svelte config at build time, so no
@@ -38,7 +41,7 @@ catalog:
   "@astrojs/svelte": ^9.1.1
   "@axe-core/playwright": ^4.14.0
   "@casoon/astro-post-audit": ^0.9.3
-  "@casoon/astro-site-files": ^0.7.1
+  "@casoon/astro-site-files": ^0.8.0
   "@casoon/astro-speed-measure": ^0.4.0
   "@casoon/astro-structured-data": ^2.3.1
 
