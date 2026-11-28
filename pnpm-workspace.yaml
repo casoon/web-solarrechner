@@ -35,22 +35,22 @@ overrides:
 
 catalog:
   # Astro v7 (stable)
-  astro: ^7.4.2
+  astro: ^7.4.13
   "@astrojs/check": ^0.9.12
   "@astrojs/cloudflare": ^14.4.2
-  "@astrojs/svelte": ^9.1.1
-  "@axe-core/playwright": ^4.14.0
-  "@casoon/astro-post-audit": ^0.9.3
+  "@astrojs/svelte": ^9.1.6
+  "@axe-core/playwright": ^4.14.1
+  "@casoon/astro-post-audit": ^0.10.0
   "@casoon/astro-site-files": ^0.8.0
-  "@casoon/astro-speed-measure": ^0.4.0
-  "@casoon/astro-structured-data": ^2.3.1
+  "@casoon/astro-speed-measure": ^0.4.1
+  "@casoon/astro-structured-data": ^2.5.0
 
   # Tailwind v4
-  tailwindcss: ^4.3.3
-  "@tailwindcss/vite": ^4.3.3
+  tailwindcss: ^4.3.5
+  "@tailwindcss/vite": ^4.3.5
 
   # Svelte 5
-  svelte: ^5.57.2
+  svelte: ^5.59.2
 
   # Build and tests
   "@types/node": ^24.0.0
@@ -61,15 +61,15 @@ catalog:
   sharp: ^0.35.5
 
   # Code analysis
-  fallow: ^3.35.0
+  fallow: ^3.49.0
 
   # Deployment
-  wrangler: ^4.152.0
+  wrangler: ^4.168.0
 
   # Formatting & Linting
-  "@biomejs/biome": ^2.6.3
+  "@biomejs/biome": ^2.6.9
   husky: ^9.1.7
-  lint-staged: ^17.6.0
+  lint-staged: ^17.6.2
 
   # Fonts
   "@fontsource/inter": ^5.3.0

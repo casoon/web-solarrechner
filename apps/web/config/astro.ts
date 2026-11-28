@@ -120,7 +120,8 @@ export function postAuditOptions(exclude: string[], knownRoutes: string[] = []) 
         detect_duplicate_titles: true,
         detect_duplicate_descriptions: true,
       },
-      links: { check_fragments: true, known_routes: knownRoutes },
+      links: { check_fragments: true, known_routes: knownRoutes, detect_orphan_pages: true },
+      headings: { no_skip: true },
     },
   } as const;
 }

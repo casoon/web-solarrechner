@@ -188,7 +188,22 @@ test('settings travel by share link and JSON file and recalculate on load', asyn
   await page.locator('#aspect2').selectOption('0');
   await expect(page.getByTestId('annual-benefit')).not.toHaveText(initial ?? '');
   await expect(page.locator('.calc-status')).toHaveCount(0);
-  const benefit = await page.getByTestId('annual-benefit').textContent();
+  // Until the second surface's sun data has loaded it is calculated like the first one, so the
+  // value changes once more after the status is gone; take it only when it holds.
+  await page.waitForLoadState('networkidle');
+  let previous = '';
+  await expect
+    .poll(
+      async () => {
+        const text = (await page.getByTestId('annual-benefit').textContent()) ?? '';
+        const settled = text === previous;
+        previous = text;
+        return settled;
+      },
+      { intervals: [500] }
+    )
+    .toBe(true);
+  const benefit = previous;
   await page.getByRole('button', { name: 'Link zum Teilen' }).click();
   const link = await page.getByLabel('Link mit deinen Einstellungen').inputValue();
   expect(link).toMatch(/#einstellungen=[\w-]+$/);

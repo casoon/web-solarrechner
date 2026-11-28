@@ -6,6 +6,13 @@ und [Semantic Versioning](https://semver.org/lang/de/). Vor 1.0 kann sich der Fu
 
 ## [Unreleased]
 
+### Changed
+
+- **Rechtsstand:** Prüfstand auf den 27.11.2026 gesetzt. Hinweise in Rechner, Projektseite und README nennen, dass das EEG 2027 weiter nicht beschlossen ist (Bundestag, Bundesrat und EU-Genehmigung stehen aus) und dass sich die Koalition vorläufig auf Änderungen verständigt hat (Vergütung bis 25 kW, 50-%-Limit erst ab 26 kW), die das Modell noch nicht abbildet.
+- **Abhängigkeiten:** Astro 7.4.13, Svelte 5.59, Tailwind 4.3.5, Wrangler 4.168, Playwright 1.65, Chartlet 0.28, Open Grid 0.20, Biome 2.6.9, astro-post-audit 0.10 und weitere Patch- und Minor-Updates; `@emnapi/runtime` ist auf 1.x festgelegt, weil `astro check` mit der aufgelösten 2.0-Beta abstürzt.
+- **SEO:** Meta-Description der Strompreis-Seite auf unter 160 Zeichen gekürzt.
+- **SEO:** Wie auf casoon.de trägt jede Seite im JSON-LD-Graphen `datePublished` und `dateModified` aus der Git-Historie, die Sitemap daraus `lastmod`; Autor und Herausgeber verweisen auf dieselben Knoten wie casoon.de, Unterseiten haben eine `BreadcrumbList`. Die englische und die deutsche Projektseite verlinken einander, der Build meldet Seiten ohne eingehenden Link und übersprungene Überschriftenebenen.
+
 ### Added
 
 - **Rechner:** Für Haushalte mit E-Auto zeigt das Ergebnis die Heimladung nach Quelle, Monat für Monat: direkt aus Sonne, über den Speicher und aus dem Netz, dazu den Solaranteil. Das PDF hat dafür die Seite „Laden des Autos zu Hause“.

@@ -181,7 +181,7 @@ const before = (date: string) =>
   </p>
   <p class="field-hint">
     Prüfstand {policyChecked}:
-    <a href={policySource}>Regierungsentwurf 21/7867</a>. Die Reform ist noch nicht beschlossen; Änderungen und EU-Genehmigung bleiben offen.
+    <a href={policySource}>Regierungsentwurf 21/7867</a>. Die Reform ist noch nicht beschlossen: Bundestag, Bundesrat und EU-Genehmigung stehen aus, Änderungen am Entwurf sind möglich: Fachpolitiker der Koalition haben sich laut pv magazine (16.11.2026) vorläufig darauf verständigt, die Einspeisevergütung bis 25 kW zu erhalten und das 50-%-Limit erst ab 26 kW einzuführen. Das ist nicht final und im Modell nicht abgebildet.
     <a href="/de/about/">Quellen und Modellgrenzen</a>
   </p>
 </details>

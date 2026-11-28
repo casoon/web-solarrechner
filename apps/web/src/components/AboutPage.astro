@@ -76,7 +76,7 @@ const copy = de
         ],
         [
           'Bundesnetzagentur',
-          'Veröffentlichte Tarife für Inbetriebnahme 01.08.–31.12.2026. Stand 29.10.2026 ist das EEG 2027 noch in parlamentarischer Beratung; Fortführung ab 2027 bleibt ein Szenario.',
+          'Veröffentlichte Tarife für Inbetriebnahme 01.08.–31.12.2026. Stand 27.11.2026 ist das EEG 2027 noch nicht beschlossen: Bundestag, Bundesrat (letzte Sitzung 18.12.) und EU-Beihilfegenehmigung stehen aus; Fortführung ab 2027 bleibt ein Szenario.',
           'https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/ErneuerbareEnergien/EEG_Foerderung/start.html',
         ],
         [
@@ -254,7 +254,7 @@ const copy = de
       <h2>{copy.techTitle}</h2>
       <dl class="space-y-4">{copy.tech.map(([name, description, href]) => <div><dt class="font-bold"><a href={href}>{name} · GitHub</a></dt><dd class="leading-relaxed text-text-secondary">{description}</dd></div>)}</dl>
     </section>
-    <p class="mb-6 leading-relaxed">{copy.source} <a href="https://github.com/casoon/web-solarrechner">casoon/web-solarrechner</a></p>
+    <p class="mb-6 leading-relaxed">{copy.source} <a href="https://github.com/casoon/web-solarrechner">casoon/web-solarrechner</a> · {locale === 'de' ? <a href="/about/" hreflang="en" lang="en">About this project (English)</a> : <a href="/de/about/" hreflang="de" lang="de">Über dieses Projekt (Deutsch)</a>}</p>
     <details class="mb-10"><summary>{copy.architecture}</summary><div class="mt-6"><ArchitectureOverview locale={locale} /></div></details>
     <section id="quellen">
       <h2>{copy.sourcesTitle}</h2>

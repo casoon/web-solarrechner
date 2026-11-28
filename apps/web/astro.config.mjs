@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import cloudflare from '@astrojs/cloudflare';
 import svelte from '@astrojs/svelte';
 import postAudit from '@casoon/astro-post-audit';
@@ -7,9 +8,15 @@ import structuredData from '@casoon/astro-structured-data';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
 import { baseAstroConfig, configEnv, postAuditOptions } from './config/astro.ts';
+import { pageDates } from './config/page-dates.ts';
 import { validateEnv } from './src/env.ts';
 
 const env = validateEnv(configEnv(new URL('.env', import.meta.url)));
+// Publication and modification dates per page from Git, for the WebPage node and the sitemap.
+const dates = pageDates(
+  fileURLToPath(new URL('.', import.meta.url)),
+  fileURLToPath(new URL('../..', import.meta.url))
+);
 export default defineConfig({
   ...baseAstroConfig,
   site: env.PUBLIC_SITE_URL,
@@ -34,7 +41,13 @@ export default defineConfig({
       defaultArticlePublisher: { name: 'CASOON', id: 'https://www.casoon.de/#organization' },
     }),
     siteFiles({
-      sitemap: { audit: { warnOnEmpty: true, errorOnDuplicates: true } },
+      sitemap: {
+        audit: { warnOnEmpty: true, errorOnDuplicates: true },
+        serialize: (entry) => {
+          const modified = dates[new URL(entry.loc).pathname]?.modified;
+          return modified ? { ...entry, lastmod: modified } : entry;
+        },
+      },
       robots: { preset: 'openToAi', groups: { unknownAi: 'disallow' }, disallow: ['/api/'] },
       llms: {
         title: 'Solarrechner',
@@ -102,6 +115,7 @@ export default defineConfig({
   ],
   vite: {
     plugins: [tailwindcss()],
+    define: { 'import.meta.env.PAGE_DATES': JSON.stringify(dates) },
     ssr: {
       optimizeDeps: {
         noDiscovery: true,
