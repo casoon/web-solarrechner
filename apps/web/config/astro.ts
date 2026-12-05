@@ -106,7 +106,6 @@ export function postAuditOptions(exclude: string[], knownRoutes: string[] = []) 
       render_blocking: { enabled: true },
       privacy_security: { enabled: true },
       html_validation: { enabled: true },
-      css_architecture: { enabled: true },
       severity: {
         'html/assertion.roles.unnecessary-list': 'off',
         // Outbound source links (PVGIS, Bundestag, GitHub …), not resources the page loads.
@@ -115,7 +114,24 @@ export function postAuditOptions(exclude: string[], knownRoutes: string[] = []) 
         'html/csp.meta-enforcement': 'info',
         // The site has no search, so there is no SearchAction to describe.
         'structured-data/website-missing-search-action': 'off',
+        // Astro's CSP meta tag allows every inline script by SHA-256 hash; no inline script runs
+        // unprotected, so the readiness hint does not apply.
+        'privacy-security/csp-readiness-inline-script': 'info',
+        // The controls are live inputs of a calculation (submit is prevented); there is nothing
+        // to send, so no submit button belongs in them.
+        'forms/no-submit': 'info',
+        // The Worker serves 404.html itself (src/worker.ts, Astro's handler). `not_found_handling
+        // = "404-page"` would answer unknown paths such as /api/* from the assets instead.
+        'error-pages/404-not-wired': 'info',
+        // Link to the architecture SVG in the about pages, not a page with a slash variant.
+        'crawl-budget/non-canonical-link-variant': 'info',
+        // Google's software-app rich result needs aggregateRating or review. The site has neither
+        // and invents none.
+        'structured-data/missing-property': 'info',
       },
+      // The shared stylesheets (layout 25 KB, app 14 KB, Chartlet 16 KB) put three text pages
+      // slightly above the default of 50 KB; they are cached across routes.
+      css_architecture: { enabled: true, max_route_kb: 60 },
       content_quality: {
         detect_duplicate_titles: true,
         detect_duplicate_descriptions: true,
