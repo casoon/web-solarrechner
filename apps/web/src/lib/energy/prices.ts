@@ -34,7 +34,7 @@ export const end = 2046;
 /** Offshore grid levy, special grid use surcharge and CHP levy as published for 2027. */
 export const levies2027 = 3.621;
 /** Lowest electricity tax the EU allows for private use: 1 EUR/MWh. */
-export const taxMinimum = 0.1;
+const taxMinimum = 0.1;
 /** Federal grant on transmission fees, lowering grid fees 2026 by about this much (BDEW). */
 export const subsidyEffect = 1.7;
 /** Start of the new grid fee system of the Bundesnetzagentur (AgNes). */

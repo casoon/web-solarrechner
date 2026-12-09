@@ -8,7 +8,7 @@ export const smard = data;
 type Row = Omit<(typeof data.years)[number], 'year'>;
 
 /** Stacking order from the bottom: steady sources first, weather-driven ones on top. */
-export const groups = [
+const groups = [
   { label: 'Kernenergie', keys: ['nuclear'], color: '#8c6d9e' },
   { label: 'Braunkohle', keys: ['lignite'], color: '#6b4a32' },
   { label: 'Steinkohle', keys: ['hardCoal'], color: '#3d3d3d' },
@@ -50,11 +50,10 @@ const tokens = Object.fromEntries(chartGroups.map((g, i) => [`color-${i + 1}`, g
 const source = 'Bundesnetzagentur | SMARD.de, CC BY 4.0 · Netzeinspeisung';
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
-export const renewableShare = (row: Row) => (sum(row, renewable) / sum(row, generation)) * 100;
+const renewableShare = (row: Row) => (sum(row, renewable) / sum(row, generation)) * 100;
 
 const months = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
-export const monthLabel = (month: string) =>
-  `${months[Number(month.slice(5)) - 1]} ${month.slice(2, 4)}`;
+const monthLabel = (month: string) => `${months[Number(month.slice(5)) - 1]} ${month.slice(2, 4)}`;
 export const monthName = (month: string) =>
   new Date(`${month}-15`).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
 

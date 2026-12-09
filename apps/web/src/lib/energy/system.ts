@@ -27,9 +27,7 @@ export const profileCapacity = {
 };
 
 /** Monthly shares of space heating, a simplified assumption; flat within the month. */
-export const heatingShares = [
-  0.17, 0.14, 0.12, 0.08, 0.04, 0.01, 0.01, 0.01, 0.03, 0.08, 0.13, 0.18,
-];
+const heatingShares = [0.17, 0.14, 0.12, 0.08, 0.04, 0.01, 0.01, 0.01, 0.03, 0.08, 0.13, 0.18];
 
 /**
  * Specific CO₂ emissions of power generation in t/MWh. Placeholder values, replaced from the
@@ -80,7 +78,7 @@ export type SystemInputs = {
   imports: number;
 };
 
-export const efficiencies = { batteryRoundTrip: 0.9, electrolysis: 0.65, hydrogenPlant: 0.55 };
+const efficiencies = { batteryRoundTrip: 0.9, electrolysis: 0.65, hydrogenPlant: 0.55 };
 
 export type SystemResult = {
   hours: number;
@@ -127,7 +125,7 @@ function monthIndex(year: number) {
 }
 
 /** GWh in each hour (GW mean power), demand by component. */
-export function demandProfile(p: Profiles, input: SystemInputs) {
+function demandProfile(p: Profiles, input: SystemInputs) {
   const loadSum = p.load.reduce((s, v) => s + v, 0);
   const months = monthIndex(p.year);
   const per = hoursPerMonth(p.year);

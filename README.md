@@ -45,16 +45,23 @@ apps/web/
     model.ts          Lastprofile, stündliche Energiebilanz, Zahlungsströme, Prüfung der Eingaben
     policy.ts         Vergütungsregeln nach Inbetriebnahmedatum (EEG, Entwurf 2027, eigene Annahme)
     presets.ts        Vorlagen, Kostenschätzung, Zusatzarbeiten, Speichergrößen für den Vergleich
+    offers.ts         Anbieter-Modelle (Kauf, Miete, Dachpacht, Contracting)
+    quality.ts        Vergleich von Modul-, Wechselrichter- und Speicherqualität
     energy-display.ts, result-display.ts
                       Diagramm-Spezifikationen und Tabellenzeilen aus einem Ergebnis
     report.ts         PDF-Bericht
     settings.ts       Einstellungsformat für JSON-Datei und Teilen-Link
+    calc-jobs.ts, calc-client.ts, calc.worker.ts
+                      Rechenaufträge im Web Worker, damit Vergleiche die Oberfläche nicht blockieren
+  src/lib/energy/     Daten und Rechnung der Hintergrundseiten (Stromversorgung, Strompreis, Stromsystem 2045)
   src/components/     Svelte-Rechner (Eingaben, Ergebnis, Diagramme) und Astro-Seiten
-  src/pages/          Rechner, Rechenweg, Projektseite (de/en), API-Endpunkt für PVGIS
+  src/pages/          Rechner, Rechenweg, Anbieter-Modelle, Qualität, Hintergrundseiten, Projektseite (de/en),
+                      API-Endpunkt für PVGIS
   config/astro.ts     Astro-Grundeinstellungen (CSP, Post-Audit)
-  scripts/            Asset-Sync für Chartlet/Open Grid/PDF, Vorschaubild aus einer echten Rechnung
+  scripts/            Asset-Sync für Chartlet/Open Grid/PDF, Datenabgleich für Energie und Preise,
+                      Vorschaubild aus einer echten Rechnung
   public/data/        GeoNames-Orte, mitgelieferte Berliner PVGIS-Profile
-e2e/solar.spec.ts     Browsertests gegen den gebauten Worker
+e2e/                  Browsertests gegen den gebauten Worker
 ```
 
 Ablauf einer Rechnung:

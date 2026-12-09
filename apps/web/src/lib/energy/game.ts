@@ -2,13 +2,7 @@
  * Rules of the scenario game: presets per target year, the conditions a scenario has to meet and
  * the chart specs. The hourly balance itself lives in system.ts.
  */
-import {
-  type Factors,
-  population2024,
-  profileCapacity,
-  type SystemInputs,
-  type SystemResult,
-} from './system';
+import { type Factors, population2024, type SystemInputs, type SystemResult } from './system';
 
 export type TargetYear = SystemInputs['year'];
 export const targetYears: TargetYear[] = [2030, 2037, 2045];
@@ -170,7 +164,7 @@ const carsLimit2030 = () =>
 export const climateBudget = (year: TargetYear) =>
   co2Limit(year) + path(facts.buildings2030, year) + path(carsLimit2030(), year);
 
-export type ClimatePart = {
+type ClimatePart = {
   id: 'power' | 'heat' | 'cars';
   label: string;
   emitted: number;
@@ -455,20 +449,6 @@ export function monthSpec(r: SystemResult, year: number) {
     series: coverSeries(h, (...series) =>
       months.map((m) => Math.round(series.reduce((t, x) => t + sum(x, m), 0) * 10) / 10)
     ),
-  };
-}
-
-/** Full-load hours the 2024 weather gives each technology, for the explanation on the page. */
-export function fullLoadHours(p: {
-  solar: number[];
-  windOnshore: number[];
-  windOffshore: number[];
-}) {
-  const hours = (series: number[], gw: number) => series.reduce((s, v) => s + v, 0) / 1e3 / gw;
-  return {
-    solar: hours(p.solar, profileCapacity.solar),
-    windOnshore: hours(p.windOnshore, profileCapacity.windOnshore),
-    windOffshore: hours(p.windOffshore, profileCapacity.windOffshore),
   };
 }
 

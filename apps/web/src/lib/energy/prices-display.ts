@@ -5,7 +5,7 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 const halves = history.halfYears;
 const latest = halves[halves.length - 1];
 const eurostat = 'Eurostat nrg_pc_204, CC BY 4.0 · Haushalte 2.500–5.000 kWh';
-export const halfLabel = (period: string) => `${period.slice(-1)}/${period.slice(2, 4)}`;
+const halfLabel = (period: string) => `${period.slice(-1)}/${period.slice(2, 4)}`;
 export const halfName = (period: string) => `${period.slice(-1)}. Halbjahr ${period.slice(0, 4)}`;
 
 /** Price components 2026, largest first, net amounts plus VAT. */
@@ -36,7 +36,7 @@ export function todaySpec() {
   };
 }
 
-export const historyTokens = { 'color-1': '#466c9c', 'color-2': '#a76b15', 'color-3': '#9a8f86' };
+const historyTokens = { 'color-1': '#466c9c', 'color-2': '#a76b15', 'color-3': '#9a8f86' };
 
 /** Half-years since 2007, stacked by what the price pays for. */
 export function historySpec() {
@@ -104,7 +104,7 @@ export function startYearRows() {
   });
 }
 
-export const outlookTokens = {
+const outlookTokens = {
   'color-1': '#b4533c',
   'color-2': '#466c9c',
   'color-3': '#9a8f86',

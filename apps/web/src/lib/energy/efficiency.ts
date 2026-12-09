@@ -4,7 +4,7 @@
  */
 
 /** Energy content of petrol, about 32 MJ per litre. */
-export const petrolKwhPerLitre = 8.9;
+const petrolKwhPerLitre = 8.9;
 
 export type EfficiencyInputs = {
   /** Electricity from a fossil plant that wind or solar replace, kWh. */

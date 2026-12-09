@@ -18,21 +18,6 @@ export type Carrier =
   | 'other'
   | 'unreported';
 
-export const carrierLabels: Record<Carrier, string> = {
-  lignite: 'Braunkohle',
-  hardCoal: 'Steinkohle',
-  gas: 'Erdgas',
-  oil: 'Heizöl',
-  nuclear: 'Kernenergie',
-  wind: 'Wind',
-  solar: 'Photovoltaik',
-  biomass: 'Biomasse',
-  hydro: 'Wasserkraft',
-  otherRenewable: 'Sonstige Erneuerbare',
-  other: 'Andere Energieträger',
-  unreported: 'Nicht einzeln ausgewiesen',
-};
-
 export type Range = readonly [low: number, high: number];
 
 /**
@@ -80,7 +65,7 @@ export const environmentalCost: Record<Carrier, number | null> = {
  * About 5,560 TWh were generated from 1961 to 2021 (Kerntechnik Deutschland); 2022 and 2023 add
  * the SMARD values.
  */
-export const disposal = {
+const disposal = {
   low: 41.8e9,
   high: 170e9,
   generatedTwhUntil2021: 5560,

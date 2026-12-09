@@ -3,15 +3,7 @@
  * its own power plants instead of one nationwide market price. Deficit states buy the missing
  * electricity from surplus states. Yearly balances only; the hours behind them are not modelled.
  */
-import {
-  type Carrier,
-  type CostCase,
-  carrierLabels,
-  disposalCent,
-  environmentalCost,
-  lcoe,
-  pick,
-} from './costs';
+import { type Carrier, type CostCase, disposalCent, environmentalCost, lcoe, pick } from './costs';
 import data from './data/laender.json';
 
 type Year = (typeof data.states)[number]['years'][number];
@@ -179,5 +171,3 @@ export function statePrices(input: StateInputs, nuclearAfter2021Twh: number) {
   const national = states.reduce((s, r) => s + r.price * r.consumption, 0) / totalConsumption;
   return { states, national, importPrice, average, disposalPerKwh: perKwh };
 }
-
-export const shareLabel = (carrier: Carrier) => carrierLabels[carrier];

@@ -103,7 +103,7 @@ export type OfferKey =
   | 'lease'
   | 'contract';
 
-export const offerLabels: Record<OfferKey, string> = {
+const offerLabels: Record<OfferKey, string> = {
   grid: 'Netzstrom, Festpreis (z. B. Ökostrom)',
   dynamic: 'Nur Netzstrom, dynamisch',
   buyLocal: 'Kauf beim Fachbetrieb',
@@ -114,7 +114,7 @@ export const offerLabels: Record<OfferKey, string> = {
 };
 
 /** Calculator inputs for the hourly balance: the offer's household and system, defaults elsewhere. */
-export function offerEnergyInput(input: OfferInputs): Inputs {
+function offerEnergyInput(input: OfferInputs): Inputs {
   return {
     ...defaults,
     household: input.household,
@@ -185,7 +185,7 @@ export interface OfferResult {
 }
 
 /** Energy flows for every operating year, shared by all models with a system on the roof. */
-export function offerEnergy(profile: SolarProfile, input: OfferInputs): Energy[] {
+function offerEnergy(profile: SolarProfile, input: OfferInputs): Energy[] {
   const energy = offerEnergyInput(input);
   return Array.from({ length: input.years }, (_, i) =>
     simulate(profile, energy, input.battery, i + 1)
@@ -291,7 +291,7 @@ function payments(
   }
 }
 
-export const offerKeys = Object.keys(offerLabels) as OfferKey[];
+const offerKeys = Object.keys(offerLabels) as OfferKey[];
 
 /** All models over the same period, each against grid electricity at the fixed price. */
 export function compareOffers(profile: SolarProfile, input: OfferInputs) {

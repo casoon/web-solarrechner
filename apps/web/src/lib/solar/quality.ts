@@ -26,7 +26,7 @@ export const grades: { key: Grade; label: string }[] = [
  * heterojunction cells, TOPCon, and older PERC cells. Efficiency only sets the power per
  * square metre; the yield per kWp depends on temperature coefficient and degradation.
  */
-export const moduleGrades: Record<
+const moduleGrades: Record<
   Grade,
   { cell: string; efficiency: number; tempCoeff: number; firstYear: number; annual: number }
 > = {
@@ -46,7 +46,7 @@ export const moduleGrades: Record<
  * constant (self-consumption), linear and quadratic in the load `p`. The parameters give
  * European efficiencies of about 98.0, 97.0 and 95.3 %.
  */
-export const inverterGrades: Record<Grade, { loss: [number, number, number] }> = {
+const inverterGrades: Record<Grade, { loss: [number, number, number] }> = {
   high: { loss: [0.0015, 0.0105, 0.009] },
   mid: { loss: [0.0025, 0.017, 0.012] },
   basic: { loss: [0.004, 0.027, 0.018] },
@@ -85,7 +85,7 @@ export function modulePower(grade: Grade, year: number) {
 }
 
 /** Cell temperature above ambient at full sun on a roof, kelvin. */
-export const cellHeating = 30;
+const cellHeating = 30;
 /** PVGIS output per kWp at full sun after the 14 % system loss. */
 const fullSun = 0.86;
 
@@ -152,7 +152,7 @@ export function variantKwp(input: QualityInputs, v: Variant) {
   return (input.kwp * moduleGrades[v.module].efficiency) / moduleGrades[input.a.module].efficiency;
 }
 
-export type QualityYear = {
+type QualityYear = {
   year: number;
   pv: number;
   selfUse: number;
@@ -161,7 +161,7 @@ export type QualityYear = {
 };
 
 /** Every operating year of one variant on the hourly balance; values in nominal EUR. */
-export function runVariant(profile: SolarProfile, input: QualityInputs, v: Variant): QualityYear[] {
+function runVariant(profile: SolarProfile, input: QualityInputs, v: Variant): QualityYear[] {
   const s = storageGrades[storageGrade[v.storage]];
   const energy: Inputs = {
     ...defaults,
