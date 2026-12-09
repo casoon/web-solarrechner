@@ -64,7 +64,7 @@ catalog:
   fallow: ^3.49.0
 
   # Deployment
-  wrangler: ^4.168.0
+  wrangler: ^4.171.1
 
   # Formatting & Linting
   "@biomejs/biome": ^2.6.9
