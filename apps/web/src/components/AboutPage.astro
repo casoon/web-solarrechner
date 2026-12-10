@@ -118,6 +118,11 @@ const copy = de
       closing:
         'Nutze den Rechner als Einstieg, zum schnellen Gegenrechnen eigener Pläne oder um ein Angebot besser zu verstehen und Fragen an den Fachbetrieb zu entwickeln. Er ist kein Angebotsrechner und ersetzt keine Anlagenplanung. Bis zu zwei Dachflächen an einem Wechselrichter, ein Zähler und vereinfachte AC-Speicherung begrenzen das Modell; Vergütung und Kosten wechseln entsprechend den gewählten kalendarischen Erlösphasen. Messdaten, Standortprüfung und konkrete Angebote machen die Einschätzung genauer. Dynamische Stromtarife und Energy Sharing mit Nachbarn nach § 42c EnWG rechnet er bewusst nicht: Es geht um die Rentabilität der Anlage selbst. Für die Demo ist kein Datenkauf nötig; Ertrag und Amortisation werden nicht zugesagt.',
       back: 'Zum Rechner',
+      maker: [
+        'Entwickelt hat den Rechner Jörn Seidel, der mit CASOON ',
+        'Softwareentwicklung in Rostock',
+        ' für Unternehmen anbietet.',
+      ],
     }
   : {
       title: 'About this project',
@@ -227,6 +232,11 @@ const copy = de
       closing:
         'Use it as a starting point, to quickly check your own plans or to understand a quotation and develop questions for an installer. It is not a quotation calculator and does not replace installation planning. Up to two roof surfaces on one inverter, one meter and simplified AC storage limit the model; payments and costs follow the selected calendar revenue phases. Measured demand, site assessments and actual quotations improve accuracy. It deliberately leaves out dynamic electricity tariffs and energy sharing with neighbours under § 42c EnWG: the question is whether the installation itself pays off. This demo needs no data purchase and does not guarantee yield or payback.',
       back: 'Back to calculator',
+      maker: [
+        'The calculator was built by Jörn Seidel, who offers ',
+        'software development in Rostock',
+        ' for businesses through CASOON.',
+      ],
     };
 ---
 <SolarLayout
@@ -255,6 +265,7 @@ const copy = de
       <dl class="space-y-4">{copy.tech.map(([name, description, href]) => <div><dt class="font-bold"><a href={href}>{name} · GitHub</a></dt><dd class="leading-relaxed text-text-secondary">{description}</dd></div>)}</dl>
     </section>
     <p class="mb-6 leading-relaxed">{copy.source} <a href="https://github.com/casoon/web-solarrechner">casoon/web-solarrechner</a> · {locale === 'de' ? <a href="/about/" hreflang="en" lang="en">About this project (English)</a> : <a href="/de/about/" hreflang="de" lang="de">Über dieses Projekt (Deutsch)</a>}</p>
+    <p class="mb-6 leading-relaxed">{copy.maker[0]}<a href="https://www.casoon.de/softwareentwicklung-rostock/" hreflang="de">{copy.maker[1]}</a>{copy.maker[2]}</p>
     <details class="mb-10"><summary>{copy.architecture}</summary><div class="mt-6"><ArchitectureOverview locale={locale} /></div></details>
     <section id="quellen">
       <h2>{copy.sourcesTitle}</h2>
