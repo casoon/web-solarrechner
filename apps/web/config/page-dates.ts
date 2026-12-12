@@ -58,13 +58,13 @@ export function pageDates(appDir: string, repoRoot: string): PageDates {
       dates[url] ??= { published: date, modified: date };
       // Only the page file itself dates the publication; shared components never lower it.
       if (own && status === 'A') dates[url].published = date;
-      if (date > dates[url].modified) dates[url].modified = date;
+      if (Date.parse(date) > Date.parse(dates[url].modified)) dates[url].modified = date;
     }
   };
   // Newest commits first: the first hit per file is its last change, the last "A" its creation.
   let date = '';
   for (const line of log.split('\n')) {
-    if (line.startsWith('@')) date = line.slice(1, 11);
+    if (line.startsWith('@')) date = line.slice(1);
     const [status, path] = line.split('\t');
     if (path?.startsWith(prefix)) record(date, status, path.slice(prefix.length));
   }

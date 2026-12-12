@@ -14,6 +14,7 @@ interface Props {
 const { title, description, lang = 'de', alternates = [], noindex = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname === '/de/' ? '/' : Astro.url.pathname, Astro.site);
 const website = new URL('/#website', Astro.site).href;
+const app = new URL('/#app', Astro.site).href;
 // Git dates of the page (see config/page-dates.ts); a file not yet committed has none.
 const dates = (
   import.meta.env.PAGE_DATES as Record<string, { published: string; modified: string }>
@@ -22,6 +23,8 @@ const dates = (
 const personId = 'https://www.casoon.de/joern-seidel/#person';
 const organizationId = 'https://www.casoon.de/#organization';
 const path = Astro.url.pathname;
+// Breadcrumb trail for indexable pages below the home page; the WebPage node references it.
+const breadcrumb = path !== '/' && !noindex ? `${canonical.href}#breadcrumb` : undefined;
 // "Energie richtig zählen" belongs to Stromversorgung and is linked from there and the footer.
 const navItems = [
   { href: '/', label: 'Rechner', current: path === '/' },
@@ -79,6 +82,7 @@ const navItems = [
         '@type': 'WebSite',
         '@id': website,
         name: 'Solarrechner',
+        alternateName: 'CASOON Solarrechner',
         url: new URL('/', Astro.site).href,
         description:
           'Kostenloser, anbieterneutraler Rechner für Photovoltaik, Balkonkraftwerk und Speicher. Rechnet auf Basis veränderbarer Annahmen Stunde für Stunde und legt den Rechenweg offen; ohne Anmeldung, Paywall oder Vermittlung von Angeboten.',
@@ -105,12 +109,15 @@ const navItems = [
       alternates={alternates.length
         ? alternates.map((a) => ({ ...a, href: new URL(a.href, Astro.site).href }))
         : undefined}
+      mainEntity={path === '/' ? { id: app, type: 'SoftwareApplication' } : undefined}
+      breadcrumb={breadcrumb ? { id: breadcrumb } : undefined}
       robots={noindex ? 'noindex' : undefined}
     />
-    {path !== '/' && (
+    {breadcrumb && (
       <Schema
         item={{
           '@type': 'BreadcrumbList',
+          '@id': breadcrumb,
           itemListElement: [
             { '@type': 'ListItem', position: 1, name: 'Solarrechner', item: new URL('/', Astro.site).href },
             { '@type': 'ListItem', position: 2, name: title.replace(/ · Solarrechner$/, ''), item: canonical.href },

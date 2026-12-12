@@ -38,6 +38,8 @@ export default defineConfig({
       useGraph: true,
       generateMeta: true,
       siteName: 'Solarrechner',
+      siteProfile: 'software',
+      timeZone: 'Europe/Berlin',
       defaultArticlePublisher: { name: 'CASOON', id: 'https://www.casoon.de/#organization' },
     }),
     siteFiles({
