@@ -389,10 +389,23 @@ test('inverter clipping is the part of curtailment above the AC power', () => {
   assert.ok(limited.curtailed > limited.clipped);
 });
 test('internal rate of return sets the net present value to zero', () => {
+  /** Higher root of a + b/q + c/q² = 0 in percent. */
+  const irrOf = (a: number, b: number, c: number) =>
+    ((-b - Math.sqrt(b * b - 4 * a * c)) / (2 * a) - 1) * 100;
   const rate = irr([-1000, 600, 600]) ?? Number.NaN;
   near(-1000 + 600 / (1 + rate / 100) + 600 / (1 + rate / 100) ** 2, 0);
   assert.equal(irr([-1000, 100, 100]) !== null && (irr([-1000, 100, 100]) ?? 0) < 0, true);
   assert.equal(irr([-1000, -100]), null);
+  // A cost in the last year must not hide the return, and a loan read backwards still works.
+  near(irr([-1000, 1200, -10]) ?? Number.NaN, irrOf(-1000, 1200, -10));
+  near(irr([1000, -600, -600]) ?? Number.NaN, irr([-1000, 600, 600]) ?? 0);
+  const late = calculate(profile, {
+    ...defaults,
+    inverterYear: defaults.years,
+    inverterReplacement: 3000,
+  }).with;
+  assert.ok((late.cashflows.at(-1)?.cash ?? 0) < 0);
+  assert.ok(late.irr !== null && late.irr > 0);
   const result = calculate(profile, defaults).with;
   const atIrr = result.cashflows.reduce(
     (sum, row) => sum + row.cash / (1 + (result.irr ?? 0) / 100) ** row.year,

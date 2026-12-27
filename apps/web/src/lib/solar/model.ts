@@ -940,17 +940,21 @@ export function replacementYear(input: Inputs, capacity: number, first: Energy):
 }
 /**
  * Internal rate of return: the yearly rate at which the cash flows (year 0 first) have a net
- * present value of zero. Null when the flows never turn positive or the rate is outside -99 % to
- * 100 %.
+ * present value of zero. A cost in the last years, such as a late inverter, adds a second, very
+ * negative rate; the search runs down from 100 % and takes the highest one. Null when the flows
+ * never turn positive or the rate is outside -99 % to 100 %.
  */
 export function irr(cash: number[]): number | null {
   const npvAt = (rate: number) => cash.reduce((sum, c, year) => sum + c / (1 + rate) ** year, 0);
-  let low = -0.99;
-  let high = 1;
-  if (npvAt(low) * npvAt(high) > 0) return null;
+  const start = npvAt(1);
+  let percent = 99;
+  while (percent >= -99 && npvAt(percent / 100) * start > 0) percent--;
+  if (percent < -99) return null;
+  let low = percent / 100;
+  let high = low + 0.01;
   for (let i = 0; i < 100; i++) {
     const mid = (low + high) / 2;
-    if (npvAt(low) * npvAt(mid) <= 0) high = mid;
+    if (npvAt(mid) * start > 0) high = mid;
     else low = mid;
   }
   return ((low + high) / 2) * 100;

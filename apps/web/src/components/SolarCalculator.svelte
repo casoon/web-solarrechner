@@ -127,16 +127,29 @@ watchProgress((status) => (progress = status));
 let selectedBattery = $state(true);
 let controller: AbortController | undefined;
 let placesLoaded = false;
+/** Empty fields are null, which sums and rounding would count as 0. */
+const roofProblem = $derived.by(() => {
+  const both = input.mode === 'roof' && second.on;
+  if (both && !(input.kwp > 0 && second.kwp > 0))
+    return 'Bitte für beide Dachflächen eine Modulleistung über 0 kWp angeben.';
+  return [angle, both ? second.angle : 0].every(Number.isFinite)
+    ? null
+    : 'Bitte die Neigung der Module angeben.';
+});
 const validation = $derived(
   Object.values(work.overrides).some(
     (value) => value !== undefined && (!Number.isFinite(value) || value < 0)
   )
     ? 'Bitte Zusatzbudgets als vollständige, nichtnegative Eurobeträge eingeben.'
-    : (validate(resolvedInput) ?? validatePolicy(policySettings, commission))
+    : (roofProblem ??
+        validate(systemInput) ??
+        validate(resolvedInput) ??
+        validatePolicy(policySettings, commission))
 );
 const atReference = $derived(selected.lat === reference.lat && selected.lon === reference.lon);
+/** PVGIS profiles come in whole degrees of tilt. */
 const fits = (p: SolarProfile, a: number, asp: number) =>
-  p.angle === a && p.aspect === asp && p.lat === selected.lat && p.lon === selected.lon;
+  p.angle === Math.round(a) && p.aspect === asp && p.lat === selected.lat && p.lon === selected.lon;
 const stale = $derived(!fits(profile, angle, aspect));
 const secondStale = $derived(
   secondKwp > 0 && !(secondProfile && fits(secondProfile, second.angle, second.aspect))
@@ -389,7 +402,12 @@ const batteryFields: Field[] = [
     max: 10,
     step: 0.1,
   },
-  { key: 'batteryReplacement', label: 'Ersatzspeicher', unit: '€' },
+  {
+    key: 'batteryReplacement',
+    label: 'Ersatzspeicher',
+    unit: '€',
+    hint: 'Vorbelegt mit drei Vierteln des Speicherpreises. Ein eigener Wert schaltet die automatischen Richtwerte in Schritt 6 aus.',
+  },
   {
     key: 'batteryYear',
     label: 'Erster Speicherersatz im Betriebsjahr',
@@ -481,8 +499,6 @@ function applyPreset(id: string) {
     priceChange: input.priceChange,
     peaks: input.peaks,
     weather: input.weather,
-    efficiency: input.efficiency,
-    standby: input.standby,
     prosumerFee: input.prosumerFee,
     basePrice: input.basePrice,
   };
@@ -494,6 +510,7 @@ function applyPreset(id: string) {
   second.on = false;
 }
 function setMode(mode: 'roof' | 'balcony') {
+  if (mode === input.mode) return;
   const next = presetSetup(mode === 'balcony' ? 'balcony-homeoffice' : 'family-house', priceLevel);
   input = {
     ...input,
@@ -644,7 +661,8 @@ async function share() {
     settingsMessage = 'Link erstellt, bitte von Hand kopieren.';
   }
 }
-onMount(async () => {
+/** On arrival and when a share link is opened in this tab, which only changes the fragment. */
+async function openShareLink() {
   if (!location.hash.includes(`${shareKey}=`)) return;
   try {
     await applySettings(await decodeShare(location.hash));
@@ -652,7 +670,8 @@ onMount(async () => {
     settingsMessage = 'Der Link ist unvollständig oder beschädigt.';
   }
   history.replaceState(null, '', `${location.pathname}${location.search}`);
-});
+}
+onMount(openShareLink);
 function download() {
   flush();
   const blob = new Blob(
@@ -698,6 +717,7 @@ function download() {
   </legend>
 {/snippet}
 
+<svelte:window onhashchange={openShareLink} />
 <PresetPicker selected={presetId} onselect={applyPreset} />
 <div class="calculator-layout">
   <form
@@ -850,7 +870,7 @@ function download() {
             }
             unit="%"
             max={100}
-            hint="Standard aus Schritt 4: im EEG 2027 50 %, unter 20 kW nur bis Smart Meter und Steuertechnik betriebsbereit sind; bei Inbetriebnahme bis Ende 2026 bis dahin 60 %. Dort lässt sich die Automatik abwählen."
+            hint="Standard aus Schritt 4: im EEG 2027 50 %, unter 20 kW nur bis Smart Meter und Steuertechnik betriebsbereit sind; bei Inbetriebnahme bis Ende 2026 60 %, über 7 kW nur bis dahin. Dort lässt sich die Automatik abwählen."
           />{:else}<p class="field-hint">
             AC-Abgabe insgesamt auf 800 VA begrenzt. Unvergüteter Export. Anschlusszulässigkeit und
             Speicherkompatibilität separat prüfen.
@@ -1142,6 +1162,7 @@ function download() {
       {#if input.mode === 'roof'}<PolicySettings
           bind:settings={policySettings}
           bind:input
+          system={systemInput}
           plan={result.policy ?? initialPolicy}
         />{:else}<p class="field-hint">
           Steckersolar: keine Einspeiseerlöse und hier keine zusätzlichen
@@ -1240,7 +1261,16 @@ function download() {
           Stromspeicher-Inspektion 2025). Große Hybrid-Wechselrichter mit Notstromfunktion brauchen
           teils noch mehr; dann den Wert unten selbst eintragen.
         </p>
-        {#each batteryFields as f}<NumberField {...f} bind:value={input[f.key]} />{/each}
+        {#each batteryFields as f}<NumberField
+            {...f}
+            bind:value={
+              () => input[f.key],
+              (value) => {
+                if (f.key === 'batteryReplacement') automaticCosts = false;
+                input[f.key] = value;
+              }
+            }
+          />{/each}
         <p class="field-hint">
           AC-gekoppeltes Modell: keine Rückgewinnung bereits am Wechselrichter abgeregelter Energie.
         </p>
@@ -1252,6 +1282,7 @@ function download() {
       <div class="step-body" id="step-6" hidden={!openSteps[5]}>
       <CostConfigurator
         bind:input
+        system={systemInput}
         bind:work
         bind:level={priceLevel}
         bind:automatic={automaticCosts}
@@ -1259,7 +1290,7 @@ function download() {
       <details>
         <summary>Genauer: Basispreise selbst eintragen</summary>
         <p class="field-hint">
-          Ein eigener Basis- oder Speicherpreis schaltet die automatische Orientierung aus. Gewählte
+          Ein eigener Basis-, Speicher- oder Ersatzspeicherpreis schaltet die automatische Orientierung aus. Gewählte
           Zusatzarbeiten werden genau einmal hinzugerechnet.
         </p>
         {#each costs.slice(0, 4) as f}<NumberField
@@ -1469,7 +1500,7 @@ function download() {
           ? `Die Investition ist der Kaufpreis, egal wie du zahlst; der Kredit verteilt ihn über ${number(applied.loanYears)} Jahre und kostet zusätzlich Zinsen und Gebühren. Mit Kredit zählen Saldo und Vergleich mit der Geldanlage die Raten und die Restschuld mit; klein darunter steht der Wert ohne Kredit. Saldo mit Kredit: was nach allen Raten und der Restschuld bei dir bleibt; ein Plus heißt Gewinn. Liegt die Verzinsung der Anlage unter dem Kreditzins, frisst der Kredit einen Teil des Ertrags. `
           : ''}Verzinsung (Rendite, interner
         Zinsfuß): wie ein Sparbuch, das jedes Jahr diesen Zins bringt. „Mehr als Geld anlegen“
-        (Kapitalwert): so viel besser steht die Anlage heute da als dasselbe Geld zum Zins aus Schritt 4
+        (Kapitalwert): so viel besser steht die Anlage heute da als dasselbe Geld zum Zins aus Schritt 6
         angelegt; ein Minus heißt, die Geldanlage wäre besser.
       </p>
       <p>
@@ -1831,8 +1862,8 @@ function download() {
         />{/if}
       <p class="field-hint" role="status" data-testid="settings-status">{settingsMessage}</p>
       <p class="field-hint">
-        Datei und Link enthalten alle Eingaben, auch Verbrauch und Kosten, aber keine Ergebnisse:
-        Beim Laden rechnet der Rechner neu. Der Link läuft über keinen Server, reist aber durch jedes
+        Datei und Link enthalten alle Eingaben, auch Verbrauch und Kosten, die Datei zusätzlich die
+        Ergebnisse. Beim Laden zählen nur die Eingaben, der Rechner rechnet neu. Der Link läuft über keinen Server, reist aber durch jedes
         Programm, mit dem du ihn weitergibst. Für Vertrauliches ist die Datei besser.
       </p>
     </section>

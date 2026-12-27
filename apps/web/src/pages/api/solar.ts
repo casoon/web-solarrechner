@@ -21,6 +21,11 @@ interface Bindings {
   PVGIS_PER_CLIENT?: RateLimit;
   PVGIS_TOTAL?: RateLimit;
 }
+/** Keeps the 32 newest profiles; each holds a full year of hours. */
+function remember(key: string, value: SolarProfile) {
+  if (memory.size >= 32) memory.delete(memory.keys().next().value as string);
+  memory.set(key, { time: Date.now(), value });
+}
 async function upstream<T>(tool: string, params: URLSearchParams): Promise<T> {
   const response = await fetch(`${endpoint}${tool}?${params}`, {
     signal: AbortSignal.timeout(30000),
@@ -129,16 +134,18 @@ export const GET: APIRoute = async ({ url, request }) => {
   const cached = await cache?.match(cacheKey);
   if (cached) {
     const value = (await cached.json()) as SolarProfile;
-    memory.set(key, { time: Date.now(), value });
+    remember(key, value);
     return respond(value);
   }
   const bindings = env as Partial<Bindings>;
   const client = request.headers.get('CF-Connecting-IP') ?? 'unknown';
-  const allowed = await Promise.all([
-    bindings?.PVGIS_PER_CLIENT?.limit({ key: client }) ?? { success: true },
-    bindings?.PVGIS_TOTAL?.limit({ key: 'pvgis' }) ?? { success: true },
-  ]);
-  if (allowed.some((a) => !a.success)) {
+  const within = async (limit: RateLimit | undefined, key: string) =>
+    !limit || (await limit.limit({ key })).success;
+  // One after the other: a request over the client's own limit must not use up the shared one.
+  if (
+    !(await within(bindings.PVGIS_PER_CLIENT, client)) ||
+    !(await within(bindings.PVGIS_TOTAL, 'pvgis'))
+  ) {
     return Response.json(
       {
         error:
@@ -149,8 +156,7 @@ export const GET: APIRoute = async ({ url, request }) => {
   }
   try {
     const value = await fetchProfile(lat, lon, angle, aspect);
-    if (memory.size >= 32) memory.delete(memory.keys().next().value as string);
-    memory.set(key, { time: Date.now(), value });
+    remember(key, value);
     if (cache)
       await cache.put(
         cacheKey,

@@ -143,6 +143,11 @@ test('technical limits, mandatory budgets and loan principal count each cost exa
   });
   assert.equal(policyExportLimit(current, own, 1), 60);
   assert.equal(policyExportLimit(current, own, 3), 100);
+  // Up to 7 kW the old EEG asks for no control technology: none is charged, so the limit stays.
+  const modest = { ...own, kwp: 7 };
+  const old = createPolicy(modest, '2026-10-29', policyDefaults);
+  assert.equal(old.setupCost, 0);
+  assert.equal(policyExportLimit(old, modest, 10), 60);
   const a = calculate(profile, own, p).without;
   near(a.principal, own.equipment + own.installation + own.electrics + own.extras + 250);
   near(a.firstYear.technologyCost, 100);
@@ -180,6 +185,9 @@ test('all electricity-price comparisons preserve the same policy cashflows', () 
 test('incomplete policy budgets and impossible dates are rejected', () => {
   assert.ok(validatePolicy({ ...policyDefaults, marketPrice: NaN }, '2027-01-01'));
   assert.ok(validatePolicy({ ...policyDefaults, technologyYear: 0 }, '2027-01-01'));
+  // An emptied number field arrives as null.
+  const empty = null as unknown as number;
+  assert.ok(validatePolicy({ ...policyDefaults, technologyCost: empty }, '2027-01-01'));
   assert.ok(validatePolicy(policyDefaults, '2027-02-31'));
   assert.ok(validatePolicy(policyDefaults, '2031-01-01'));
   assert.equal(validatePolicy(policyDefaults, '2027-01-01'), null);

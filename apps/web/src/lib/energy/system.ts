@@ -260,7 +260,7 @@ function hardestWeek(hourly: SystemResult['hourly']) {
 
 export function validateSystem(input: SystemInputs) {
   const values = Object.values(input);
-  if (values.some((v) => typeof v === 'number' && !Number.isFinite(v)))
+  if (values.some((v) => v === null || (typeof v === 'number' && !Number.isFinite(v))))
     return 'Bitte alle Felder mit Zahlen füllen.';
   if (values.some((v) => typeof v === 'number' && v < 0))
     return 'Negative Eingabewerte sind nicht möglich.';

@@ -94,7 +94,8 @@ export function validatePolicy(settings: PolicySettings, commission: string): st
     return 'Bitte eine gültige Inbetriebnahme zwischen 01.08.2026 und 31.12.2030 wählen.';
   if (
     Object.values(settings).some(
-      (v) => v === undefined || (typeof v === 'number' && (!Number.isFinite(v) || v < 0))
+      (v) =>
+        v === undefined || v === null || (typeof v === 'number' && (!Number.isFinite(v) || v < 0))
     )
   )
     return 'Bitte die Markt- und Technikbudgets vollständig und nichtnegativ eingeben.';
@@ -164,11 +165,10 @@ export function createPolicy(input: Inputs, commission: string, settings: Policy
 export type PolicyPlan = ReturnType<typeof createPolicy>;
 export function policyExportLimit(plan: PolicyPlan, input: Inputs, year: number) {
   if (!plan.automaticLimit || plan.balcony) return input.exportLimit;
-  const operational = year >= plan.technologyYear;
-  if (!plan.law2027) return operational ? 100 : 60;
-  if (input.kwp >= smallRoofLimit) return 50;
+  if (plan.law2027 && input.kwp >= smallRoofLimit) return 50;
   // Without a metering duty nothing is installed that would lift the limit.
-  return operational && plan.technologyNeeded ? 100 : 50;
+  if (plan.technologyNeeded && year >= plan.technologyYear) return 100;
+  return plan.law2027 ? 50 : 60;
 }
 /** One operating year's calendar-month shares. Repeated weather months remain energy-conserving. */
 function calendarShares(commission: string, year: number) {

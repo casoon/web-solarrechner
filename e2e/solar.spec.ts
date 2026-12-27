@@ -446,6 +446,82 @@ test('storage power follows the size until it is set by hand', async ({ page }) 
   await size.fill('10');
   await expect(power).toHaveValue('3');
 });
+test('own replacement price stays; templates and the active system type keep values consistent', async ({
+  page,
+}) => {
+  await page.getByText(/^Genauer: Speicherpreis/).click();
+  const replacement = page.getByLabel('Ersatzspeicher', { exact: true });
+  await replacement.fill('4000');
+  await expect(page.getByTestId('battery-cycles')).toContainText('4.000 €');
+  await expect(replacement).toHaveValue('4000');
+  // A template brings its own storage quality with all values that belong to it.
+  await page.getByRole('button', { name: 'Hochwertig', exact: true }).click();
+  await pickPreset(page, 'commuter');
+  await expect(page.getByRole('button', { name: 'Standard', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await expect(page.getByLabel('Gesamtwirkungsgrad', { exact: true })).toHaveValue('88');
+  await expect(page.getByLabel('Standby-Leistung', { exact: true })).toHaveValue('10');
+  const kwp = page.getByLabel('Modulleistung', { exact: true });
+  await kwp.fill('12');
+  await page.getByRole('button', { name: 'Dach / Carport' }).click();
+  await expect(kwp).toHaveValue('12');
+});
+test('two roof surfaces share one price and rule set; empty fields are reported', async ({
+  page,
+}) => {
+  await page.locator('.cost-extras > summary').click();
+  const labour = page.getByLabel('Budget: Montageservice / Dach-Arbeitslohn', { exact: true });
+  const single = Number(await labour.inputValue());
+  await page.getByLabel('Zweite Dachfläche, zum Beispiel Ost-West').check();
+  await expect(labour).not.toHaveValue(String(single));
+  await expect(page.getByTestId('extra-work-total')).toHaveText(
+    `${Number(await labour.inputValue()).toLocaleString('de-DE')} €`
+  );
+  const second = page.getByLabel('Modulleistung Fläche 2', { exact: true });
+  await second.fill('14');
+  await expect(page.locator('#step-4')).toContainText('ab 20 kW dauerhaft 50 %');
+  await second.fill('');
+  await expect(page.getByRole('alert')).toContainText('beide Dachflächen');
+  await second.fill('4');
+  await page.getByText('Basispreise selbst eintragen').click();
+  await page.getByLabel(/^Elektroanschluss und Prüfung/).fill('');
+  await expect(page.getByRole('alert')).toContainText('vervollständigen');
+});
+test('a share link opens in the same tab; a tilt with decimals finds its sun data', async ({
+  page,
+}) => {
+  const household = page.getByLabel('Haushalt ohne Autos und Wärmepumpe', { exact: true });
+  await household.fill('5200');
+  await page.getByRole('button', { name: 'Link zum Teilen' }).click();
+  const link = await page.getByLabel('Link mit deinen Einstellungen').inputValue();
+  await household.fill('3000');
+  await page.evaluate((hash) => {
+    location.hash = hash;
+  }, new URL(link).hash);
+  await expect(household).toHaveValue('5200');
+  expect(page.url()).not.toContain('#');
+
+  const reference = JSON.parse(await readFile('apps/web/src/lib/solar/reference.json', 'utf8'));
+  // The endpoint rounds the tilt to whole degrees.
+  await page.route('**/api/solar/**', (route) =>
+    route.fulfill({ json: { ...reference, angle: 31 } })
+  );
+  await page.getByText(/^Genauer: Neigung/).click();
+  await page.getByLabel('Neigung', { exact: true }).fill('30.5');
+  await expect(page.getByTestId('stale-profile')).toBeVisible();
+  await page.getByRole('button', { name: 'Sonnendaten für Ort und Ausrichtung laden' }).click();
+  await expect(page.getByTestId('stale-profile')).toHaveCount(0);
+});
+test('hashed assets are cached for good, pages are revalidated', async ({ page, request }) => {
+  const script = await page.locator('link[href^="/_astro/"]').first().getAttribute('href');
+  const asset = await request.get(script as string);
+  expect(asset.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
+  expect(asset.headers()['x-content-type-options']).toBe('nosniff');
+  const home = await request.get('/');
+  expect(home.headers()['cache-control']).toContain('no-cache');
+});
 test('the English page has English navigation and footer', async ({ page }) => {
   await page.goto('/about/');
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toContainText(

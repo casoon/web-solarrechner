@@ -45,9 +45,17 @@ export function carRows(energy: Energy) {
 }
 /** Share of the car's home charging that came from the sun, directly or through the storage, in percent. */
 export function carSolarShare(energy: Energy) {
-  const { pv, battery, grid } = energy.car;
-  const total = pv + battery + grid;
-  return total > 0 ? ((pv + battery) / total) * 100 : 0;
+  return solarShare([energy.car]);
+}
+/** The same share from December to February and from June to August. */
+export function carSeasonShares(energy: Energy) {
+  const share = (months: number[]) => solarShare(months.map((m) => energy.carMonthly[m]));
+  return { winter: share([11, 0, 1]), summer: share([5, 6, 7]) };
+}
+function solarShare(parts: Energy['car'][]) {
+  const solar = parts.reduce((sum, p) => sum + p.pv + p.battery, 0);
+  const total = parts.reduce((sum, p) => sum + p.grid, solar);
+  return total > 0 ? (solar / total) * 100 : 0;
 }
 
 export function financeRows(cashflows: Case['cashflows']) {

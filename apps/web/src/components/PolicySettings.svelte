@@ -15,10 +15,17 @@ import NumberField from './NumberField.svelte';
 let {
   settings = $bindable(),
   input = $bindable(),
+  system,
   plan,
-}: { settings: Settings; input: Inputs; plan: PolicyPlan } = $props();
+}: {
+  settings: Settings;
+  input: Inputs;
+  /** The same inputs with the module power of both roof surfaces, which sets the rules. */
+  system: Inputs;
+  plan: PolicyPlan;
+} = $props();
 const ct = (n: number) => (n * 100).toLocaleString('de-DE', { maximumFractionDigits: 2 });
-const small = $derived(input.kwp < smallRoofLimit);
+const small = $derived(system.kwp < smallRoofLimit);
 const before = (date: string) =>
   new Date(Date.parse(date) - 86400000).toLocaleDateString('de-DE', { timeZone: 'UTC' });
 </script>
@@ -69,7 +76,9 @@ const before = (date: string) =>
     hint="Fester Modellwert bis Ende des 20. Kalenderjahres nach Inbetriebnahme, keine Rechtsprognose."
   />{/if}
 <p class="field-hint">
-  Exportlimit im ersten Betriebsjahr: <strong>{policyExportLimit(plan, input, 1)} %</strong>. {#if !plan.law2027}Im
+  Exportlimit im ersten Betriebsjahr: <strong>{policyExportLimit(plan, system, 1)} %</strong>. {#if !plan.technologyNeeded}Smart
+    Meter und Steuertechnik sind erst über 2 kW Pflicht, im bisherigen EEG über 7 kW. Hier rechnet das
+    Modell ohne sie, das Limit bleibt deshalb dauerhaft.{:else if !plan.law2027}Im
     bisherigen EEG 60 % bis zur hier angenommenen betriebsbereiten Mess-/Steuertechnik, danach 100 %.{:else if small}Im
     EEG 2027 unter 20 kW 50 % der Modulleistung, bis Smart Meter und Steuertechnik betriebsbereit sind,
     danach ohne Grenze.{:else}Im EEG 2027 ab 20 kW dauerhaft 50 % der Modulleistung, auch mit Smart

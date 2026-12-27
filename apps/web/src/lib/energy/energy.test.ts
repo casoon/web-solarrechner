@@ -22,6 +22,7 @@ import {
   type SystemInputs,
   type SystemResult,
   simulate,
+  validateSystem,
 } from './system';
 
 const close = (a: number, b: number, eps = 1e-6) =>
@@ -157,6 +158,10 @@ test('the climate budget adds the three paths and ends near zero in 2045', () =>
   close(climateBudget(2037), (climateBudget(2030) * 8) / 15);
 });
 
+test('an emptied number field is reported, not counted as zero', () => {
+  assert.equal(validateSystem(presets[2045]), '');
+  assert.ok(validateSystem({ ...presets[2045], solar: null as unknown as number }));
+});
 test('a shared link restores the scenario', () => {
   const changed = { ...presets[2037], solar: 333, coal: 4 };
   assert.deepEqual(fromParams(toParams(changed)), changed);

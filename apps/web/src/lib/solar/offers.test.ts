@@ -8,6 +8,7 @@ import {
   investments,
   offerDefaults,
   rentInterest,
+  validateOffer,
 } from './offers';
 import profile from './reference.json';
 
@@ -66,6 +67,10 @@ test('rent read as a loan: repaying exactly the price means zero interest', () =
   const rent = investments(input).provider / 120;
   near(rentInterest({ ...input, rent }) ?? Number.NaN, 0, 1e-4);
   assert.ok((rentInterest({ ...input, rent: rent * 1.2 }) ?? 0) > 3);
+});
+test('an emptied number field is reported, not counted as zero', () => {
+  assert.equal(validateOffer(offerDefaults), null);
+  assert.ok(validateOffer({ ...offerDefaults, price: null as unknown as number }));
 });
 test('cumulative costs end at the total', () => {
   const r = compareOffers(profile, short);

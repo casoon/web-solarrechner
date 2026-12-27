@@ -8,6 +8,7 @@ import {
   billSpec,
   breakEvenRows,
   carRows,
+  carSeasonShares,
   carSolarShare,
   coverSpec,
   dayMonths,
@@ -33,6 +34,8 @@ let { result, applied, withBattery }: Props = $props();
 
 const current = $derived(withBattery ? result.with : result.without);
 const energy = $derived(current.energy);
+const carSeasons = $derived(carSeasonShares(energy));
+const storageResidual = $derived(result.with.cashflows.at(-1)?.residual ?? 0);
 const bill = $derived(billBreakdown(current, applied, withBattery));
 let dayMonth = $state<number>(5);
 const scenarios = $derived(priceScenarios(current.cashflows, applied));
@@ -161,7 +164,9 @@ const burden = $derived(applied.loanPercent > 0 ? monthlyBurden(current, applied
     Projekt-Cashflow ohne Kreditraten und Zinsen, mit {applied.priceChange === 0
       ? 'gleichbleibendem Strompreis'
       : `einer Strompreisänderung von ${percent(applied.priceChange)} pro Jahr`}, sonst ohne
-    Inflationsannahme und ohne Restwert. Ersatzinvestitionen verursachen sichtbare Rückgänge. Erlöse
+    Inflationsannahme und ohne Restwert der Anlage{storageResidual > 0
+      ? `; der zuletzt gekaufte Ersatzspeicher zählt im letzten Jahr mit ${currency(storageResidual)} Restwert`
+      : ''}. Ersatzinvestitionen verursachen sichtbare Rückgänge. Erlöse
     folgen den kalendarischen Phasen aus Schritt 4; Markterlöse können nach einer Förderphase
     weiterlaufen. Eine Förderverlängerung wegen negativer Preise ist nicht automatisch eingerechnet.
   </p>
@@ -290,8 +295,9 @@ const burden = $derived(applied.loanPercent > 0 ? monthlyBurden(current, applied
         : ''}, {number(energy.car.grid)} kWh aus dem Netz. Das Haus hat immer Vorrang, dann lädt das
       Auto, dann der Speicher. {applied.storageChargesCar
         ? ''
-        : 'Der Speicher gibt nichts ins Auto ab. '}Im Winter deckt die Sonne nur einen Teil, im Sommer
-      alles.
+        : 'Der Speicher gibt nichts ins Auto ab. '}Von Dezember bis Februar deckt die Sonne {number(
+        carSeasons.winter,
+      )} %, von Juni bis August {number(carSeasons.summer)} %.
     </p>
   {/if}
   {#if energy.unmetCar > 1}
