@@ -13,20 +13,28 @@ import NumberField from './NumberField.svelte';
 
 let {
   input = $bindable(),
+  system,
   work = $bindable(),
   level = $bindable(),
   automatic = $bindable(),
-}: { input: Inputs; work: WorkOptions; level: PriceLevel; automatic: boolean } = $props();
+}: {
+  input: Inputs;
+  /** The same inputs with the module power of both roof surfaces, which sets the prices. */
+  system: Inputs;
+  work: WorkOptions;
+  level: PriceLevel;
+  automatic: boolean;
+} = $props();
 const euro = (value: number) =>
   value.toLocaleString('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
-const resolved = $derived(resolveCosts(input, work, level));
+const resolved = $derived(resolveCosts(system, work, level));
 const extraCost = $derived(
   resolved.installation + resolved.electrics - input.installation - input.electrics
 );
 function setOrientation(next: PriceLevel) {
   level = next;
   automatic = true;
-  const estimated = estimateCosts(input, next);
+  const estimated = estimateCosts(system, next);
   input = {
     ...input,
     equipment: estimated.equipment,
@@ -136,13 +144,13 @@ function setOrientation(next: PriceLevel) {
             max={20000}
             step={50}
             bind:value={
-              () => work.overrides[item.key] ?? workPrice(item.key, input, level),
+              () => work.overrides[item.key] ?? workPrice(item.key, system, level),
               (value) => (work.overrides = { ...work.overrides, [item.key]: value ?? Number.NaN })
             }
           />
           <p class="field-hint">
-            Modellspanne {euro(workPrice(item.key, input, 'low'))}–{euro(
-              workPrice(item.key, input, 'high'),
+            Modellspanne {euro(workPrice(item.key, system, 'low'))}–{euro(
+              workPrice(item.key, system, 'high'),
             )}. {item.hint}
           </p>
         {:else}<p class="field-hint">Nicht zusätzlich berechnet. {item.hint}</p>{/if}

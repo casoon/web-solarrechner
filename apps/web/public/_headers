@@ -1,46 +1,54 @@
 # =============================================================================
 # CACHE-RICHTLINIEN FÜR CLOUDFLARE WORKERS
 # =============================================================================
-# Regeln werden von oben nach unten verarbeitet.
-# Die ERSTE passende Regel gewinnt – spezifische Regeln vor allgemeine stellen!
+# ALLE passenden Regeln gelten, in alphabetischer Reihenfolge der Muster (/* zuerst); gleiche
+# Header werden mit Komma verbunden. Jede Regel mit eigenem Cache-Control entfernt deshalb zuerst
+# den Wert aus /* mit „! Cache-Control“.
 # =============================================================================
 
 # -----------------------------------------------------------------------------
 # 1. Hashed Assets (/_astro/* von Vite/Astro) – ewig cachen, immutable
 # -----------------------------------------------------------------------------
 /_astro/*
+  ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
   Accept-Ranges: bytes
   Vary: Accept-Encoding
 
 # -----------------------------------------------------------------------------
-# 2. Bilder
+# 2. Bilder außerhalb von /_astro/ – ohne Hash im Namen, deshalb nur einen Tag
 # -----------------------------------------------------------------------------
 /og/*
-  Cache-Control: public, max-age=31536000, immutable
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
   Accept-Ranges: bytes
   Vary: Accept-Encoding
 
 /*.webp
-  Cache-Control: public, max-age=31536000, immutable
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
   Accept-Ranges: bytes
 
 /*.jpg
-  Cache-Control: public, max-age=31536000, immutable
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
   Accept-Ranges: bytes
 
 /*.png
-  Cache-Control: public, max-age=31536000, immutable
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
   Accept-Ranges: bytes
 
 /*.svg
-  Cache-Control: public, max-age=31536000, immutable
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
   Accept-Ranges: bytes
 
 # -----------------------------------------------------------------------------
 # 3. Schriftarten
 # -----------------------------------------------------------------------------
 /fonts/*
+  ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
   Accept-Ranges: bytes
 
@@ -48,10 +56,12 @@
 # 4. Sitemap & Feeds
 # -----------------------------------------------------------------------------
 /sitemap*.xml
+  ! Cache-Control
   Cache-Control: public, max-age=3600, s-maxage=7200
   Content-Type: application/xml; charset=utf-8
 
 /rss.xml
+  ! Cache-Control
   Cache-Control: public, max-age=3600, s-maxage=7200
   Content-Type: application/rss+xml; charset=utf-8
 
@@ -59,9 +69,11 @@
 # 5. Robots & Meta
 # -----------------------------------------------------------------------------
 /robots.txt
+  ! Cache-Control
   Cache-Control: public, max-age=86400
 
 /.well-known/*
+  ! Cache-Control
   Cache-Control: public, max-age=3600
 
 # -----------------------------------------------------------------------------

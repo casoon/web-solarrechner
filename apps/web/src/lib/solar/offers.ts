@@ -346,7 +346,7 @@ const shares: (keyof OfferInputs)[] = ['unpaidExport', 'carFlex', 'heatFlex', 'h
 
 export function validateOffer(input: OfferInputs): string | null {
   const entries = Object.entries(input) as [keyof OfferInputs, unknown][];
-  if (entries.some(([, v]) => typeof v === 'number' && !Number.isFinite(v)))
+  if (entries.some(([, v]) => v === null || (typeof v === 'number' && !Number.isFinite(v))))
     return 'Bitte alle Zahleneingaben vervollständigen.';
   if (entries.some(([key, v]) => !signed.includes(key) && typeof v === 'number' && v < 0))
     return 'Negative Eingabewerte sind hier nur bei Preisänderungen vorgesehen.';

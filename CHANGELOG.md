@@ -89,6 +89,16 @@ und [Semantic Versioning](https://semver.org/lang/de/). Vor 1.0 kann sich der Fu
 
 ### Fixed
 
+- **Rechner:** Ein eigener Preis für den Ersatzspeicher bleibt stehen; bisher sprang er bei automatischen Kosten auf den Richtwert zurück.
+- **Rechner:** Eine Vorlage setzt auch Wirkungsgrad und Standby des Speichers; bisher blieben die Werte der vorher gewählten Speicherqualität.
+- **Rechner:** Geleerte Zahlenfelder werden gemeldet statt als 0 gerechnet, auch bei zweiter Dachfläche, Technikbudgets, Anbieter-Modellen und Stromsystem 2045.
+- **Rechner:** Kostenanzeige und Regelhinweise berücksichtigen die zweite Dachfläche.
+- **Rechner:** Die Verzinsung ist auch bestimmbar, wenn das letzte Jahr negativ ist, etwa durch einen späten Wechselrichtertausch.
+- **Rechner:** Im bisherigen EEG bleibt das Exportlimit von 60 % bis 7 kWp bestehen, weil dort keine Steuertechnik eingerechnet ist.
+- **Rechner:** Ein Link zum Teilen wirkt auch im bereits offenen Tab, Neigungen mit Nachkommastelle finden ihre Sonnendaten, und ein Klick auf den aktiven Anlagentyp setzt nichts mehr zurück.
+- **Rechner:** Hinweistexte zu Zins, Restwert, Inhalt der JSON-Datei und Solaranteil beim Autoladen entsprechen der Rechnung.
+- **Seiten:** Jede Datei hat nur noch einen `Cache-Control`-Wert: Dateien mit Hash im Namen bleiben dauerhaft im Browser-Cache, Bilder ohne Hash einen Tag.
+- **PVGIS-Abruf:** Abgewiesene Anfragen eines Clients verbrauchen das gemeinsame Limit nicht mehr; der Zwischenspeicher bleibt auch bei Treffern im Cloudflare-Cache begrenzt.
 - **Export:** Der Hinweis „Beide Autos verwenden dasselbe Fahr- und Ladeprofil“ erscheint nur noch bei zwei Autos.
 - **Rechner:** Bei automatischen Kosten folgt der Preis des Ersatzspeichers der Speichergröße; bisher blieb er beim Wert der Vorlage, sodass größere Speicher im Kapitalwert zu gut abschnitten.
 - **Rechner:** Die vorbelegte Inbetriebnahme bleibt im Zeitraum der hinterlegten Regeln (bis Dezember 2030); das Prüfdatum der Regeln kommt aus einer Stelle.
