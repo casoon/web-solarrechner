@@ -1,11 +1,4 @@
-import {
-  continuedRate,
-  type PolicyPlan,
-  policyExportLimit,
-  policyYear,
-  transitionEligible,
-  transitionRate,
-} from './policy';
+import { continuedRate, type PolicyPlan, policyExportLimit, policyYear, roofRates } from './policy';
 
 /** Approximate hourly AC-bus model. Own synthetic demand profiles, never measured household data. */
 export interface SolarProfile {
@@ -287,7 +280,7 @@ export interface HourOfDay {
   grid: number;
   days: number;
 }
-export type TariffRule = 'draft' | 'current' | 'zero';
+export type TariffRule = 'eeg2027' | 'current' | 'zero';
 export interface TariffInfo {
   rate: number;
   basis: string;
@@ -296,16 +289,15 @@ export interface TariffInfo {
 export function tariffFor(
   kwp: number,
   date: string,
-  rule: TariffRule = 'draft'
+  rule: TariffRule = 'eeg2027'
 ): TariffInfo | null {
   if (date < '2026-08-01' || date > '2030-12-31') return null;
   if (rule === 'zero')
     return { rate: 0, basis: 'Bewusstes Nullerlös-Szenario, keine Rechtsprognose' };
-  if (rule === 'draft' && date >= '2027-01-01')
+  if (rule === 'eeg2027' && date >= '2027-01-01')
     return {
-      rate: transitionEligible(kwp, date) ? transitionRate(date).transition : 0,
-      basis:
-        'EEG-2027-Entwurf, nicht beschlossen; Übergangszahlung nur bei passender Leistungsgrenze',
+      rate: roofRates(kwp, date, date).feedIn,
+      basis: 'EEG 2027, Einspeisevergütung nur unter 20 kW; EU-Beihilfegenehmigung vorausgesetzt',
     };
   return {
     rate: continuedRate(kwp, date),
@@ -666,6 +658,7 @@ export function calculate(profile: SolarProfile, input: Inputs, policy?: PolicyP
 }
 export interface StorageOption {
   battery: number;
+  batteryPower: number;
   batteryCost: number;
   batteryReplacement: number;
 }
@@ -753,7 +746,6 @@ function ownTariffYear(input: Inputs, e: Energy, year: number) {
       e.export *
       (input.mode === 'balcony' || year > 20 ? 0 : input.tariff) *
       (1 - input.negativeShare / 100),
-    bonusRevenue: 0,
     marketingCost: 0,
     technologyCost: 0,
     technologyInvestment: 0,
@@ -771,8 +763,7 @@ function yearIncome(
 ) {
   return (
     (e.load - e.grid) * input.price * (1 + input.priceChange / 100) ** (year - 1) +
-    revenue.exportRevenue +
-    revenue.bonusRevenue -
+    revenue.exportRevenue -
     revenue.marketingCost -
     revenue.technologyCost -
     input.running -
@@ -860,7 +851,6 @@ function evaluate(
       replacement: 0,
       residual: 0,
       exportRevenue: 0,
-      bonusRevenue: 0,
       marketingCost: 0,
       technologyCost: 0,
       technologyInvestment: 0,

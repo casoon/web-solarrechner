@@ -25,16 +25,23 @@ const organizationId = 'https://www.casoon.de/#organization';
 const path = Astro.url.pathname;
 // Breadcrumb trail for indexable pages below the home page; the WebPage node references it.
 const breadcrumb = path !== '/' && !noindex ? `${canonical.href}#breadcrumb` : undefined;
+const en = lang === 'en';
+// The linked pages exist in German only, apart from the project page.
+const german = en ? 'de' : undefined;
 // "Energie richtig zählen" belongs to Stromversorgung and is linked from there and the footer.
 const navItems = [
-  { href: '/', label: 'Rechner', current: path === '/' },
-  { href: '/de/rechenweg/', label: 'Rechenweg' },
-  { href: '/de/stromversorgung/', label: 'Stromversorgung', also: '/de/energie-zaehlen/' },
-  { href: '/de/stromsystem-2045/', label: 'Stromsystem 2045' },
-  { href: '/de/strompreis/', label: 'Strompreis' },
-  { href: '/de/anbieter/', label: 'Anbieter' },
-  { href: '/de/qualitaet/', label: 'Qualität' },
-  { href: '/de/about/', label: 'Über', also: '/about/' },
+  { href: '/', label: en ? 'Calculator' : 'Rechner', current: path === '/' },
+  { href: '/de/rechenweg/', label: en ? 'How it works' : 'Rechenweg' },
+  {
+    href: '/de/stromversorgung/',
+    label: en ? 'Power supply' : 'Stromversorgung',
+    also: '/de/energie-zaehlen/',
+  },
+  { href: '/de/stromsystem-2045/', label: en ? 'Power system 2045' : 'Stromsystem 2045' },
+  { href: '/de/strompreis/', label: en ? 'Electricity price' : 'Strompreis' },
+  { href: '/de/anbieter/', label: en ? 'Providers' : 'Anbieter' },
+  { href: '/de/qualitaet/', label: en ? 'Quality' : 'Qualität' },
+  en ? { href: '/about/', label: 'About' } : { href: '/de/about/', label: 'Über', also: '/about/' },
 ].map((item) => ({
   ...item,
   current:
@@ -63,8 +70,8 @@ const navItems = [
     <meta name="theme-color" content="#f7f7f0" />
   </head>
   <body class="solar-site">
-    <a class="skip-link" href="#main">Zum Inhalt</a>
-    <header class="site-header"><a href="/" class="wordmark"><svg viewBox="0 0 40 40" aria-hidden="true" width="40" height="40"><rect width="40" height="40" rx="9" fill="currentColor" /><circle cx="20" cy="20" r="10" fill="none" stroke="#3d5d53" stroke-width="5" /><path d="M20 10A10 10 0 1 1 10 20" fill="none" stroke="#e6b734" stroke-width="5" stroke-linecap="round" /></svg><span class="wordmark-text">Solarrechner<span>von CASOON</span></span></a><nav aria-label="Hauptnavigation">{navItems.map((item) => <a href={item.href} aria-current={item.current ? "page" : undefined}>{item.label}</a>)}</nav></header>
+    <a class="skip-link" href="#main">{en ? 'Skip to content' : 'Zum Inhalt'}</a>
+    <header class="site-header"><a href="/" class="wordmark"><svg viewBox="0 0 40 40" aria-hidden="true" width="40" height="40"><rect width="40" height="40" rx="9" fill="currentColor" /><circle cx="20" cy="20" r="10" fill="none" stroke="#3d5d53" stroke-width="5" /><path d="M20 10A10 10 0 1 1 10 20" fill="none" stroke="#e6b734" stroke-width="5" stroke-linecap="round" /></svg><span class="wordmark-text">Solarrechner<span>{en ? 'by' : 'von'} CASOON</span></span></a><nav aria-label={en ? 'Main navigation' : 'Hauptnavigation'}>{navItems.map((item) => <a href={item.href} hreflang={item.href === '/about/' ? undefined : german} aria-current={item.current ? "page" : undefined}>{item.label}</a>)}</nav></header>
     <script>
       // On narrow screens the navigation scrolls sideways; bring the current page into view.
       const nav = document.querySelector<HTMLElement>('.site-header nav');
@@ -125,7 +132,7 @@ const navItems = [
         }}
       />
     )}
-    <footer class="site-footer"><p>Eine Demonstration mit Chartlet, Open Grid, Astro & Svelte. Ein Projekt von <a href="https://www.casoon.de/">CASOON</a>, Webentwicklung aus Rostock.</p><a href="/de/rechenweg/">So rechnet der Solarrechner</a><a href="/de/about/">Datenquellen & Methodik</a><a href="/de/energie-zaehlen/">Energie richtig zählen</a><a href="https://kreditrechner.casoon.de/">Kreditrechner</a><a href="https://github.com/casoon/web-solarrechner">Quellcode auf GitHub</a><a href="https://www.casoon.de/impressum/">Impressum</a><a href="https://www.casoon.de/datenschutz/">Datenschutz</a></footer>
+    <footer class="site-footer">{en ? <><p>A demonstration of Chartlet, Open Grid, Astro &amp; Svelte. A project by <a href="https://www.casoon.de/" hreflang="de">CASOON</a>, web development from Rostock, Germany.</p><a href="/de/rechenweg/" hreflang="de">How the calculator works</a><a href="/about/">Data sources &amp; methodology</a><a href="/de/energie-zaehlen/" hreflang="de">Counting energy correctly</a><a href="https://kreditrechner.casoon.de/" hreflang="de">Loan calculator</a><a href="https://github.com/casoon/web-solarrechner">Source code on GitHub</a><a href="https://www.casoon.de/impressum/" hreflang="de">Legal notice</a><a href="https://www.casoon.de/datenschutz/" hreflang="de">Privacy policy</a></> : <><p>Eine Demonstration mit Chartlet, Open Grid, Astro & Svelte. Ein Projekt von <a href="https://www.casoon.de/">CASOON</a>, Webentwicklung aus Rostock.</p><a href="/de/rechenweg/">So rechnet der Solarrechner</a><a href="/de/about/">Datenquellen & Methodik</a><a href="/de/energie-zaehlen/">Energie richtig zählen</a><a href="https://kreditrechner.casoon.de/">Kreditrechner</a><a href="https://github.com/casoon/web-solarrechner">Quellcode auf GitHub</a><a href="https://www.casoon.de/impressum/">Impressum</a><a href="https://www.casoon.de/datenschutz/">Datenschutz</a></>}</footer>
     <SchemaGraph />
   </body>
 </html>

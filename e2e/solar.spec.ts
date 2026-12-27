@@ -387,25 +387,76 @@ async function policySnapshot(page: import('@playwright/test').Page) {
   return JSON.parse(await readFile(path, 'utf8'));
 }
 
-test('2027 draft exports calendar phases, limits and budgets instead of a flat zero tariff', async ({
+test('EEG 2027 is the default: feed-in tariff, export limit, budgets and optional direct marketing', async ({
   page,
 }) => {
   await page.getByLabel('Geplante Inbetriebnahme', { exact: true }).fill('2027-01-01');
-  await page.getByLabel('Regel- und Erlösszenario', { exact: true }).selectOption('draft');
+  await expect(page.getByLabel('Regel- und Erlösszenario', { exact: true })).toHaveValue('eeg2027');
   const data = await policySnapshot(page);
   expect(data.format).toBe('solarrechner');
   expect(data.policy.published).toBe(false);
-  expect(data.policy.rate).toBeCloseTo(0.052);
-  expect(data.policy.marketStart).toBe('2030-02-01');
-  expect(data.results.with.firstYear.exportLimit).toBe(50);
+  expect(data.policy.name).toBe('EEG 2027');
+  expect(data.policy.rate).toBeCloseTo(0.07);
+  expect(data.results.with.firstYear.exportLimit).toBe(100);
   expect(data.results.with.firstYear.exportRevenue).toBeGreaterThan(0);
-  expect(data.results.with.cashflows[4].marketingCost).toBeGreaterThan(0);
-  expect(data.results.with.cashflows[4].bonusRevenue).toBeGreaterThan(0);
+  expect(data.results.with.cashflows[20].exportRevenue).toBeGreaterThan(0);
+  expect(data.results.with.cashflows[4].marketingCost).toBe(0);
   expect(data.policy.setupCost).toBe(250);
   expect(data.results.with.firstYear.technologyInvestment).toBe(0);
   await expect(
     page.getByRole('heading', { name: 'Erlöse und Regeln deiner Rechnung' })
   ).toBeVisible();
+  await page
+    .getByText('Genauer: Erlösphasen, Marktpreise und Technikbudgets', { exact: true })
+    .click();
+  await page
+    .getByLabel('Verkauf des eingespeisten Stroms', { exact: true })
+    .selectOption('immediate');
+  const direct = await policySnapshot(page);
+  expect(direct.policy.rate).toBeCloseTo(0.08);
+  expect(direct.results.with.firstYear.marketingCost).toBeGreaterThan(0);
+  await page.getByLabel('Modulleistung', { exact: true }).fill('20');
+  const large = await policySnapshot(page);
+  expect(large.results.with.firstYear.exportLimit).toBe(50);
+});
+test('all charts share one Chartlet download; a failed calculation is reported', async ({
+  page,
+}) => {
+  let downloads = 0;
+  page.on('request', (request) => {
+    if (/chartlet.*\.wasm/.test(request.url())) downloads++;
+  });
+  await page.route(/calc\.worker/, (route) => route.abort());
+  await page.reload();
+  await expect(page.locator('.solar-chart svg')).toHaveCount(7);
+  expect(downloads).toBe(1);
+  await expect(page.getByText('Die Berechnung ist fehlgeschlagen.')).toBeVisible();
+});
+test('storage power follows the size until it is set by hand', async ({ page }) => {
+  await page.getByText(/^Genauer: Speicherpreis/).click();
+  const size = page.getByLabel('Nutzbare Speicherkapazität', { exact: true });
+  const power = page.getByLabel('Lade- und Entladeleistung', { exact: true });
+  await expect(power).toHaveValue('2.5');
+  await size.fill('15');
+  await expect(power).toHaveValue('5');
+  await size.fill('');
+  await size.fill('8');
+  await expect(power).toHaveValue('4');
+  await power.fill('3');
+  await size.fill('10');
+  await expect(power).toHaveValue('3');
+});
+test('the English page has English navigation and footer', async ({ page }) => {
+  await page.goto('/about/');
+  await expect(page.getByRole('navigation', { name: 'Main navigation' })).toContainText(
+    'Calculator'
+  );
+  await expect(page.getByRole('link', { name: 'About', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page'
+  );
+  await expect(page.locator('.skip-link')).toHaveText('Skip to content');
+  await expect(page.locator('.site-footer')).toContainText('Legal notice');
 });
 test('published and future continuation cases stay distinct; invalid rule budgets block exports', async ({
   page,
@@ -439,8 +490,8 @@ test('zero revenue and balcony modes do not invent market proceeds, fees or comp
   const zero = await policySnapshot(page);
   expect(
     zero.results.with.cashflows.every(
-      (r: { exportRevenue: number; bonusRevenue: number; marketingCost: number }) =>
-        r.exportRevenue + r.bonusRevenue + r.marketingCost === 0
+      (r: { exportRevenue: number; marketingCost: number }) =>
+        r.exportRevenue + r.marketingCost === 0
     )
   ).toBe(true);
   await page.getByRole('button', { name: 'Balkonkraftwerk', exact: true }).click();

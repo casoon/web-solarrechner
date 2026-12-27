@@ -8,7 +8,12 @@ und [Semantic Versioning](https://semver.org/lang/de/). Vor 1.0 kann sich der Fu
 
 ### Changed
 
-- **Rechtsstand:** Prüfstand auf den 27.11.2026 gesetzt. Hinweise in Rechner, Projektseite und README nennen, dass das EEG 2027 weiter nicht beschlossen ist (Bundestag, Bundesrat und EU-Genehmigung stehen aus) und dass sich die Koalition vorläufig auf Änderungen verständigt hat (Vergütung bis 25 kW, 50-%-Limit erst ab 26 kW), die das Modell noch nicht abbildet.
+- **Rechtsstand:** Inbetriebnahmen ab 2027 rechnen mit dem verkündeten EEG 2027 (BGBl. 2026 I Nr. 426) statt mit dem Regierungsentwurf: feste Einspeisevergütung unter 20 kW, Marktwert ab 20 kW, wahlweise Direktvermarktung mit Marktprämie, neue Exportlimits. Gespeicherte Einstellungen mit dem Entwurf laden als EEG 2027.
+- **Rechner:** Die Lade- und Entladeleistung folgt der Speichergröße, auch im Größenvergleich, bis ein eigener Wert eingetragen ist; große Speicher rechneten bisher mit der Leistung des kleinen.
+- **Rechner:** Alle Diagramme einer Seite teilen sich einen Download des Diagramm-Moduls statt es je Diagramm zu laden.
+- **Rechner:** Scheitert eine Berechnung im Hintergrund, steht über dem Ergebnis, dass die Werte nicht mehr aktuell sind.
+- **Qualität:** Der Vergleich rechnet im Hintergrund, Eingaben stocken nicht mehr.
+- **Projektseite:** Navigation, Sprunglink und Fußzeile der englischen Fassung sind englisch.
 - **Abhängigkeiten:** Astro 7.4.13, Svelte 5.59, Tailwind 4.3.5, Wrangler 4.168, Playwright 1.65, Chartlet 0.28, Open Grid 0.20, Biome 2.6.9, astro-post-audit 0.14, astro-site-files 0.9, astro-structured-data 2.14 und weitere Patch- und Minor-Updates; `@emnapi/runtime` ist auf 1.x festgelegt, weil `astro check` mit der aufgelösten 2.0-Beta abstürzt.
 - **Strompreis-Seite:** Der Link auf den Abschnitt Dunkelflaute heißt „Stromversorgung: Dunkelflaute“ statt wie der Link auf die ganze Seite nur „Stromversorgung“; gleich benannte Links mit verschiedenen Zielen sind für Screenreader-Nutzer nicht zu unterscheiden.
 - **SEO:** Strukturierte Daten nach astro-structured-data 2.14: Datumsfelder tragen die Git-Uhrzeit mit Zeitzone (`timeZone: 'Europe/Berlin'`, auch in der Sitemap), der Website-Knoten hat `alternateName`, die Startseite verweist per `mainEntity` auf die Anwendung, Unterseiten per `breadcrumb` auf ihre Brotkrumen; die 404-Seite hat keine mehr.
@@ -23,7 +28,7 @@ und [Semantic Versioning](https://semver.org/lang/de/). Vor 1.0 kann sich der Fu
 - **Rechner:** Der Schalter „Speicher darf das Auto laden“ ist standardmäßig aus, der Speicher versorgt dann nur das Haus; das Haus hat immer Vorrang vor dem Auto, das Auto vor dem Laden des Speichers.
 - **Rechner:** Beim Laden tagsüber wählt die Wallbox-Art die kleinste Ladeleistung des Überschussladens: mit Phasenumschaltung ab 1,4 kW, dreiphasig ohne Umschaltung ab 4,1 kW, einphasig 1,4 bis 4,6 kW.
 - **Rechner:** „Ab wann rechnet es sich?“ nennt den Strompreis heute und die jährliche Preissteigerung, ab denen der Kapitalwert null ist und der Saldo nach der Laufzeit positiv; die Strompreis-Szenarien zeigen zusätzlich den Kapitalwert. Auch im PDF.
-- **Rechner:** „Was, wenn sich die Einspeisevergütung ändert?“ rechnet dieselbe Anlage unter Nullerlös, fortgeschriebenem EEG und dem 2027-Entwurf und zeigt Erlös, Vorteil, Kapitalwert und Amortisation; auch im PDF.
+- **Rechner:** „Was, wenn sich die Einspeisevergütung ändert?“ rechnet dieselbe Anlage unter Nullerlös, fortgeschriebenem EEG und dem EEG 2027 und zeigt Erlös, Vorteil, Kapitalwert und Amortisation; auch im PDF.
 - **Rechner:** Die Tabelle zur monatlichen Belastung mit Kredit nennt den Eigenanteil zu Beginn und stellt die Monatsbeträge dem Kapitalwert und der Verzinsung der ganzen Investition gegenüber; auch im PDF.
 - **Rechner:** Mit Kredit zeigt „Deine Finanzierung“ die monatliche Belastung Jahr für Jahr: Strom ohne Anlage, Strom und Betrieb mit Anlage, Kreditrate, Summe und Unterschied, mit der gewählten Strompreisänderung. Das PDF hat dafür eine eigene Seite.
 - **Export:** Neue PDF-Seite „Stromkosten und Finanzierung“ mit der Stromrechnung mit und ohne Anlage und, bei Kredit, Rate, Kreditkosten und dem Vergleich mit und ohne Kredit; die Seite „Strompreis und Vergütung“ zeigt dazu die Strompreis-Szenarien.

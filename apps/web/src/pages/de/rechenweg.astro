@@ -30,7 +30,7 @@ const percent = (value: number) => `${number(value)}\u00a0%`;
 const typical = storageTechs.find((t) => t.key === 'typical');
 const selfUsed = e.load - e.grid;
 const saving = selfUsed * input.price;
-const exportNet = (row: typeof first) => row.exportRevenue + row.bonusRevenue - row.marketingCost;
+const exportNet = (row: typeof first) => row.exportRevenue - row.marketingCost;
 const exportIncome = exportNet(first);
 const running = input.running + input.batteryRunning + first.technologyCost;
 

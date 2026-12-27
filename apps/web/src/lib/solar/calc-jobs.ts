@@ -8,6 +8,7 @@ import {
 } from './model';
 import { createPolicy, type PolicyProfile, type PolicySettings } from './policy';
 import { type PriceLevel, sizeOptions, storageOptions, type WorkOptions } from './presets';
+import { compareQuality, type QualityInputs } from './quality';
 
 /** Reports finished yearly runs of a job, so the page can show how far it is. */
 export type Progress = (done: number, total: number) => void;
@@ -39,8 +40,8 @@ function storage(job: Scenario & Costs, progress: Progress) {
   progress(0, options.length + 1);
   return compareStorage(job.profile, job.input, plan(job), options);
 }
-/** Revenue rules to compare: no revenue, the old rates carried on, the 2027 draft, and the own rate when chosen. */
-const tariffProfiles: PolicyProfile[] = ['zero', 'current', 'draft'];
+/** Revenue rules to compare: no revenue, the old rates carried on, the EEG 2027, and the own rate when chosen. */
+const tariffProfiles: PolicyProfile[] = ['zero', 'current', 'eeg2027'];
 /** Other sizes, charging habits and revenue rules for the same inputs; only for roof systems. */
 function variants(job: Scenario & Sizes, progress: Progress) {
   if (job.input.mode !== 'roof') return { sizes: [], charging: [], tariffs: [] };
@@ -77,19 +78,25 @@ function variants(job: Scenario & Sizes, progress: Progress) {
   }));
   return { sizes, charging, tariffs };
 }
+/** The quality page has its own inputs and no rule profile. */
+function quality(job: { profile: SolarProfile; input: QualityInputs }) {
+  return compareQuality(job.profile, job.input);
+}
 
 export type Job =
   | ({ kind: 'result' } & Scenario)
   | ({ kind: 'storage' } & Scenario & Costs)
-  | ({ kind: 'variants' } & Scenario & Sizes);
+  | ({ kind: 'variants' } & Scenario & Sizes)
+  | { kind: 'quality'; profile: SolarProfile; input: QualityInputs };
 export type Kind = Job['kind'];
 export interface JobResult {
   result: ReturnType<typeof result>;
   storage: ReturnType<typeof storage>;
   variants: ReturnType<typeof variants>;
+  quality: ReturnType<typeof quality>;
 }
 const jobs: { [K in Kind]: (job: Extract<Job, { kind: K }>, progress: Progress) => JobResult[K] } =
-  { result, storage, variants };
+  { result, storage, variants, quality };
 export function runJob<K extends Kind>(job: Extract<Job, { kind: K }>, progress: Progress) {
   const handler: (job: Extract<Job, { kind: K }>, progress: Progress) => JobResult[K] =
     jobs[job.kind];

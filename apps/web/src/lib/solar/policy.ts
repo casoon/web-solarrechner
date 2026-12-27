@@ -1,15 +1,21 @@
 import type { Energy, Inputs } from './model';
 
-export const policyChecked = '2026-11-27';
+export const policyChecked = '2026-12-27';
 /** First day of the last month a commissioning date may fall into. */
 export const policyLastMonth = '2030-12-01';
-export const policySource = 'https://dserver.bundestag.de/btd/21/078/2107867.pdf';
-export type PolicyProfile = 'draft' | 'current' | 'zero' | 'manual';
+/** EEG 2027 as published: BGBl. 2026 I No. 426 of 23 December 2026. */
+export const policySource = 'https://www.recht.bund.de/eli/bund/bgbl-1/2026/426';
+export const policyReservation =
+  'Einspeisevergütung, Marktwertdurchleitung und Marktprämie für Anlagen ab 2027 stehen unter dem Vorbehalt der EU-Beihilfegenehmigung (§ 104 EEG 2027). Das Modell setzt die Genehmigung voraus.';
+export type PolicyProfile = 'eeg2027' | 'current' | 'zero' | 'manual';
 export interface PolicySettings {
   profile: PolicyProfile;
-  directMode: 'after' | 'immediate';
+  /** 'never': the grid operator takes the power; 'immediate': direct marketing with market premium. */
+  directMode: 'never' | 'immediate';
   marketPrice: number;
   solarMarketValue: number;
+  /** Marketing costs the grid operator deducts from the annual market value (20 kW and more). */
+  passThroughFee: number;
   marketingFee: number;
   marketingCost: number;
   technologyYear: number;
@@ -20,10 +26,11 @@ export interface PolicySettings {
 }
 /** Editable budgets and market-price sensitivities, not supplier quotes or regulated prices. */
 export const policyDefaults: PolicySettings = {
-  profile: 'draft',
-  directMode: 'after',
+  profile: 'eeg2027',
+  directMode: 'never',
   marketPrice: 0.04,
   solarMarketValue: 0.04,
+  passThroughFee: 0.007,
   marketingFee: 0.005,
   marketingCost: 120,
   technologyYear: 1,
@@ -50,18 +57,31 @@ export function continuedRate(kwp: number, commission: string) {
     kwp
   );
 }
-export function transitionRate(commission: string) {
+/** From this module power on: no feed-in tariff, permanent export limit (§§ 9 (2b), 21 (1) EEG 2027). */
+export const smallRoofLimit = 20;
+/** § 49 EEG 2027: 1 % less every six months from August 2027, rounded to 0.01 ct. EUR/kWh. */
+function degressed(cents: number, commission: string) {
   const periods = Math.max(0, Math.floor((monthIndex(commission) - (2027 * 12 + 7)) / 6) + 1);
-  const value = Math.round(6.2 * 0.99 ** periods * 100) / 100;
-  return { transition: Math.max(0, (value - 1) / 100), premium: value / 100 };
+  return Math.round(cents * 0.99 ** periods * 100 + 1e-9) / 10000;
 }
-export function transitionEligible(kwp: number, commission: string) {
-  const year = Number(commission.slice(0, 4));
-  return (
-    (year === 2027 && kwp < 50) ||
-    (year === 2028 && kwp < 25) ||
-    (year >= 2029 && year <= 2030 && kwp < 7)
-  );
+/**
+ * EEG 2027 rates of a roof system in EUR/kWh at a date: `direct` is the reference value of the
+ * market premium (§ 48), `feedIn` the tariff paid by the grid operator (§ 53), 0 from 20 kW on.
+ */
+export function roofRates(kwp: number, commission: string, date: string) {
+  if (kwp >= smallRoofLimit) return { direct: degressed(6.2, commission), feedIn: 0 };
+  const start = Number(commission.slice(0, 4));
+  const year = Number(date.slice(0, 4));
+  const [bonus, later] = start <= 2028 ? [8, 7.4] : [7, 6.9];
+  let value = year <= 2028 ? bonus : later;
+  let deduction = year <= 2028 ? 1 : 0.4;
+  if (year === 2029) {
+    value = start <= 2028 ? 7.5 : 7;
+    deduction = 0.5;
+  }
+  if (start >= 2030) value = 6.4;
+  const direct = degressed(value, commission);
+  return { direct, feedIn: Math.round(direct * 10000 - deduction * 100) / 10000 };
 }
 export function validatePolicy(settings: PolicySettings, commission: string): string | null {
   if (
@@ -88,37 +108,27 @@ export function validatePolicy(settings: PolicySettings, commission: string): st
 }
 function policyName(profile: PolicyProfile, balcony: boolean, published: boolean) {
   if (balcony) return 'Steckersolar ohne Einspeiseerlös';
-  if (profile === 'draft') return 'EEG-2027-Entwurf (nicht beschlossen)';
+  if (profile === 'eeg2027') return 'EEG 2027';
   if (profile === 'zero') return 'Nullerlös-Szenario';
   if (profile === 'manual') return 'Eigener Vergütungssatz';
   return published ? 'Veröffentlichte Regeln 2026' : 'Bisheriges EEG fortgeschrieben (Annahme)';
 }
-function initialRate(profile: PolicyProfile, balcony: boolean, input: Inputs, commission: string) {
-  if (balcony || profile === 'zero') return 0;
-  if (profile === 'manual') return input.tariff;
-  if (profile === 'draft') return transitionRate(commission).transition;
-  return continuedRate(input.kwp, commission);
-}
-function needsTechnology(input: Inputs, draft: boolean, market: boolean) {
+function needsTechnology(input: Inputs, law2027: boolean, market: boolean) {
   if (input.mode === 'balcony') return false;
-  return draft ? input.kwp > 2 || market : input.kwp > 7;
+  return law2027 ? input.kwp > 2 || market : input.kwp > 7;
 }
-export function createPolicy(input: Inputs, commission: string, settings: PolicySettings) {
+/** Everything the rules fix at commissioning, before the first rate. */
+function policyTerms(input: Inputs, commission: string, settings: PolicySettings) {
   const effective =
-    settings.profile === 'draft' && commission < '2027-01-01' ? 'current' : settings.profile;
-  const draft = (effective === 'draft' || effective === 'zero') && commission >= '2027-01-01';
+    settings.profile === 'eeg2027' && commission < '2027-01-01' ? 'current' : settings.profile;
+  // The technical rules of the new law apply whatever is paid; only the old EEG carried on keeps its own.
+  const law2027 = effective !== 'current' && commission >= '2027-01-01';
   const balcony = input.mode === 'balcony';
   const published = effective === 'current' && commission <= '2026-12-31';
-  const transitionEnd = monthStart(monthIndex(commission) + 37);
-  const eligible = draft && transitionEligible(input.kwp, commission);
-  const market = effective === 'draft' && !balcony;
-  const rates = transitionRate(commission);
-  const technologyNeeded = needsTechnology(input, draft, market);
+  const market = effective === 'eeg2027' && !balcony && settings.directMode === 'immediate';
+  const technologyNeeded = needsTechnology(input, law2027, market);
   const supportEnd = Date.UTC(Number(commission.slice(0, 4)) + 21, 0, 1);
   const technologyDate = anniversary(commission, settings.technologyYear - 1);
-  const plannedMarketStart =
-    eligible && settings.directMode === 'after' ? transitionEnd : Date.parse(commission);
-  const marketStart = market ? Math.max(plannedMarketStart, technologyDate) : plannedMarketStart;
   const negativeFrom = Date.UTC(new Date(technologyDate).getUTCFullYear() + 1, 0, 1);
   const name = policyName(effective, balcony, published);
   return {
@@ -129,16 +139,13 @@ export function createPolicy(input: Inputs, commission: string, settings: Policy
     source: policySource,
     name,
     published,
-    draft,
+    law2027,
     balcony,
     market,
-    eligible,
-    rate: initialRate(effective, balcony, input, commission),
-    premium: rates.premium,
-    transitionEnd: iso(transitionEnd),
-    marketStart: iso(marketStart),
-    bonusEnd: iso(monthStart(monthIndex(iso(marketStart)) + 49)),
-    bonusRate: input.kwp < 25 ? 0.015 : 0,
+    /** Flat rate of the own assumption and of the old EEG; the EEG 2027 rates follow the date. */
+    fixedRate: effective === 'manual' ? input.tariff : continuedRate(input.kwp, commission),
+    /** Direct marketing needs operational technology; until then the grid operator takes the power. */
+    marketStart: iso(technologyDate),
     supportEnd: iso(supportEnd),
     technologyNeeded,
     technologyDate: iso(technologyDate),
@@ -148,11 +155,20 @@ export function createPolicy(input: Inputs, commission: string, settings: Policy
       'Szenariomodell: Monatsmittel, gleichmäßige Verteilung innerhalb eines Monats; negative Preise als frei gewählter Erlösanteil. Keine Viertelstundenabrechnung, keine automatische Förderverlängerung nach § 51a, kein MiSpeL-Netzladen oder V2G.',
   };
 }
+type RatePlan = ReturnType<typeof policyTerms>;
+export function createPolicy(input: Inputs, commission: string, settings: PolicySettings) {
+  const plan = policyTerms(input, commission, settings);
+  /** Rate at commissioning before any share of unpaid export. */
+  return { ...plan, rate: paidRate(plan, input, commission).rate };
+}
 export type PolicyPlan = ReturnType<typeof createPolicy>;
 export function policyExportLimit(plan: PolicyPlan, input: Inputs, year: number) {
   if (!plan.automaticLimit || plan.balcony) return input.exportLimit;
-  if (plan.draft) return 50;
-  return year >= plan.technologyYear ? 100 : 60;
+  const operational = year >= plan.technologyYear;
+  if (!plan.law2027) return operational ? 100 : 60;
+  if (input.kwp >= smallRoofLimit) return 50;
+  // Without a metering duty nothing is installed that would lift the limit.
+  return operational && plan.technologyNeeded ? 100 : 50;
 }
 /** One operating year's calendar-month shares. Repeated weather months remain energy-conserving. */
 function calendarShares(commission: string, year: number) {
@@ -173,53 +189,46 @@ function calendarShares(commission: string, year: number) {
       shares.filter((p) => p.month === part.month).reduce((sum, p) => sum + p.share, 0),
   }));
 }
-function directTerms(plan: PolicyPlan, input: Inputs, date: string, paid: number) {
-  const bonus = input.kwp < 25 && date < plan.bonusEnd ? plan.bonusRate : 0;
-  // For >=25 kW use a simplified annual market-value premium, not a guaranteed sales price.
-  const premium =
-    input.kwp >= 25 && date < plan.supportEnd
-      ? Math.max(0, plan.premium - plan.solarMarketValue)
-      : 0;
+/** Annual market value, at most 10 ct (§ 23b), less marketing costs, half with a smart meter (§ 53). */
+function passThroughRate(plan: RatePlan, date: string) {
+  const fee = date >= plan.technologyDate ? plan.passThroughFee / 2 : plan.passThroughFee;
+  return Math.max(0, Math.min(plan.solarMarketValue, 0.1) - fee);
+}
+/** Sales route and rate at a date, before the share of unpaid export. */
+function paidRate(plan: RatePlan, input: Inputs, date: string) {
+  if (plan.balcony || plan.effective === 'zero') return { phase: 'Ohne Erlös', rate: 0 };
+  const supported = date < plan.supportEnd;
+  if (plan.market && date >= plan.marketStart) {
+    // Annual market-value premium, not a guaranteed sales price.
+    const { direct } = roofRates(input.kwp, plan.commission, date);
+    const premium = supported ? Math.max(0, direct - plan.solarMarketValue) : 0;
+    return { phase: 'Direktvermarktung', rate: plan.marketPrice + premium };
+  }
+  if (!supported) return { phase: 'Ohne Fördererlös', rate: 0 };
+  if (plan.effective !== 'eeg2027') return { phase: 'Fester Satz', rate: plan.fixedRate };
+  if (input.kwp >= smallRoofLimit)
+    return { phase: 'Marktwertdurchleitung', rate: passThroughRate(plan, date) };
   return {
-    phase: 'Direktmarkt',
-    rate: (plan.marketPrice + premium) * paid,
-    bonus: bonus * paid,
-    fee: plan.marketingFee,
-    market: true,
+    phase: 'Einspeisevergütung',
+    rate: roofRates(input.kwp, plan.commission, date).feedIn,
   };
 }
 /** Rates by date, with market-price and negative-price assumptions kept explicit. */
 export function exportTerms(plan: PolicyPlan, input: Inputs, date: string) {
-  if (plan.balcony || plan.effective === 'zero')
-    return { phase: 'Ohne Erlös', rate: 0, bonus: 0, fee: 0, market: false };
-  const negative =
-    input.kwp >= 2 && (date >= plan.negativeFrom || (plan.market && date >= plan.marketStart));
+  const { phase, rate } = paidRate(plan, input, date);
+  const market = plan.market && date >= plan.marketStart;
+  const negative = input.kwp >= 2 && (date >= plan.negativeFrom || market);
   const paid = 1 - (negative ? input.negativeShare / 100 : 0);
-  if (plan.market && date >= plan.marketStart) return directTerms(plan, input, date, paid);
-  const supported = plan.market
-    ? date < plan.transitionEnd && plan.eligible
-    : date < plan.supportEnd;
-  let phase = 'Ohne Fördererlös';
-  if (plan.market) phase = 'Unentgeltlich bis Direktmarkt';
-  if (supported) phase = plan.market ? 'Übergangszahlung' : 'Fester Satz';
-  return {
-    phase,
-    rate: supported ? plan.rate * paid : 0,
-    bonus: 0,
-    fee: 0,
-    market: false,
-  };
+  return { phase, rate: rate * paid, fee: market ? plan.marketingFee : 0, market };
 }
 export function policyYear(plan: PolicyPlan, input: Inputs, energy: Energy, year: number) {
   let exportRevenue = 0,
-    bonusRevenue = 0,
     marketingCost = 0;
   const phases = new Set<string>();
   for (const part of calendarShares(plan.commission, year)) {
     const terms = exportTerms(plan, input, part.date);
     const exported = energy.monthly[part.month].export * part.share;
     exportRevenue += exported * terms.rate;
-    bonusRevenue += exported * terms.bonus;
     marketingCost +=
       exported * terms.fee + (terms.market ? (plan.marketingCost / 12) * part.share : 0);
     phases.add(terms.phase);
@@ -232,7 +241,6 @@ export function policyYear(plan: PolicyPlan, input: Inputs, energy: Energy, year
     plan.technologyNeeded && year === plan.technologyYear && year > 1 ? plan.technologyCost : 0;
   return {
     exportRevenue,
-    bonusRevenue,
     marketingCost,
     technologyCost,
     technologyInvestment,

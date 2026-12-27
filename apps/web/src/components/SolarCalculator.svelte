@@ -1,7 +1,7 @@
 <script lang="ts">
 import { onMount, tick } from 'svelte';
 import { run, type Status, Superseded, watchProgress } from '@/lib/solar/calc-client';
-import type { JobResult, Scenario } from '@/lib/solar/calc-jobs';
+import type { JobResult, Kind, Scenario } from '@/lib/solar/calc-jobs';
 import { currency, number, percent, rate, signedCurrency } from '@/lib/solar/format';
 import {
   calculate,
@@ -35,6 +35,7 @@ import {
   presetSetup,
   presets,
   resolveCosts,
+  storagePower,
   type WorkOptions,
 } from '@/lib/solar/presets';
 import reference from '@/lib/solar/reference.json';
@@ -235,11 +236,21 @@ function applyVariants(next: JobResult['variants']) {
   chargingRows = next.charging;
   tariffRows = next.tariffs;
 }
+/** Background calculations whose last run failed; their results on the page are out of date. */
+let failed = $state<Partial<Record<Kind, boolean>>>({});
 /** Applies a worker result unless newer inputs have replaced the job in the meantime. */
-function background<T>(job: Promise<T>, apply: (value: T) => void) {
-  job.then(apply, (error) => {
-    if (!(error instanceof Superseded)) throw error;
-  });
+function background<T>(kind: Kind, job: Promise<T>, apply: (value: T) => void) {
+  job.then(
+    (value) => {
+      failed[kind] = false;
+      apply(value);
+    },
+    (error) => {
+      if (error instanceof Superseded) return;
+      console.error(`Berechnung „${kind}“ fehlgeschlagen`, error);
+      failed[kind] = true;
+    }
+  );
 }
 /** Runs a job again when a background run with newer inputs replaced it. */
 async function latest<T>(start: () => Promise<T>): Promise<T> {
@@ -258,7 +269,8 @@ $effect(() => {
   const job = scenario();
   if (validation) return;
   const timer = setTimeout(
-    () => background(run({ kind: 'result', ...job }), (next) => applyResult(job.input, next)),
+    () =>
+      background('result', run({ kind: 'result', ...job }), (next) => applyResult(job.input, next)),
     delay
   );
   return () => clearTimeout(timer);
@@ -272,7 +284,10 @@ $effect(() => {
     level: priceLevel,
   };
   if (validation) return;
-  const timer = setTimeout(() => background(run(job), (rows) => (storageRows = rows)), delay);
+  const timer = setTimeout(
+    () => background('storage', run(job), (rows) => (storageRows = rows)),
+    delay
+  );
   return () => clearTimeout(timer);
 });
 const bestStorage = $derived(
@@ -292,7 +307,7 @@ $effect(() => {
     applyVariants({ sizes: [], charging: [], tariffs: [] });
     return;
   }
-  const timer = setTimeout(() => background(run(job), applyVariants), delay);
+  const timer = setTimeout(() => background('variants', run(job), applyVariants), delay);
   return () => clearTimeout(timer);
 });
 /** Storage of the size comparison: the result view chosen above. */
@@ -356,7 +371,14 @@ const costs: Field[] = [
   { key: 'inverterYear', label: 'Ersatz im Betriebsjahr', unit: 'Jahr', max: 30 },
 ];
 const batteryFields: Field[] = [
-  { key: 'batteryPower', label: 'Lade- und Entladeleistung', unit: 'kW', max: 20, step: 0.1 },
+  {
+    key: 'batteryPower',
+    label: 'Lade- und Entladeleistung',
+    unit: 'kW',
+    max: 20,
+    step: 0.1,
+    hint: 'Folgt der Speichergröße (halbe Kapazität pro Stunde, 1,5 bis 5 kW), bis du einen eigenen Wert einträgst.',
+  },
   { key: 'efficiency', label: 'Gesamtwirkungsgrad', unit: '%', max: 100 },
   { key: 'standby', label: 'Standby-Leistung', unit: 'W', max: 150 },
   { key: 'batteryRunning', label: 'Zusätzliche laufende Kosten', unit: '€/Jahr' },
@@ -828,7 +850,7 @@ function download() {
             }
             unit="%"
             max={100}
-            hint="Standard aus Schritt 4: im 2027-Entwurf dauerhaft 50 %, im bisherigen Szenario bis zur betriebsbereiten Technik 60 %. Dort lässt sich die Automatik abwählen."
+            hint="Standard aus Schritt 4: im EEG 2027 50 %, unter 20 kW nur bis Smart Meter und Steuertechnik betriebsbereit sind; bei Inbetriebnahme bis Ende 2026 bis dahin 60 %. Dort lässt sich die Automatik abwählen."
           />{:else}<p class="field-hint">
             AC-Abgabe insgesamt auf 800 VA begrenzt. Unvergüteter Export. Anschlusszulässigkeit und
             Speicherkompatibilität separat prüfen.
@@ -1152,7 +1174,15 @@ function download() {
       <div class="step-body" id="step-5" hidden={!openSteps[4]}>
       <NumberField
         label="Nutzbare Speicherkapazität"
-        bind:value={input.battery}
+        bind:value={
+          () => input.battery,
+          (value) => {
+            // The power follows the size until it has been set by hand.
+            if (input.batteryPower === storagePower(input.battery, input.mode))
+              input.batteryPower = storagePower(value, input.mode);
+            input.battery = value;
+          }
+        }
         unit="kWh"
         max={20}
         step={0.5}
@@ -1328,6 +1358,12 @@ function download() {
   <div class="results" id="ergebnis">
     {#if validation}<p class="error" role="alert">
         {validation} Angezeigt bleibt die letzte gültige Rechnung.
+      </p>{:else if failed.result}<p class="error" role="alert">
+        Die Berechnung ist fehlgeschlagen. Angezeigt bleibt die letzte Rechnung; bitte die Seite neu
+        laden.
+      </p>{:else if failed.storage || failed.variants}<p class="error" role="alert">
+        Ein Vergleich konnte nicht berechnet werden und zeigt noch ältere Werte. Bitte die Seite neu
+        laden.
       </p>{/if}
     {#if needsRequest}
       <p class="error" role="status" data-testid="stale-profile">
@@ -1450,9 +1486,7 @@ function download() {
          · Prüfstand {policyChecked}
       </p>
       <p>
-        Jahr 1: {current.firstYear.phase}; Einspeiseerlös inklusive Bonus {currency(
-          current.firstYear.exportRevenue + current.firstYear.bonusRevenue,
-        )}, Vermarktung {currency(current.firstYear.marketingCost)}, Mess-/Steuerbetrieb {currency(
+        Jahr 1: {current.firstYear.phase}; Einspeiseerlös {currency(current.firstYear.exportRevenue)}, Vermarktung {currency(current.firstYear.marketingCost)}, Mess-/Steuerbetrieb {currency(
           current.firstYear.technologyCost,
         )}. Exportlimit {current.firstYear.exportLimit} %.
       </p>
@@ -1518,8 +1552,9 @@ function download() {
           Jede Größe gegenüber derselben Anlage ohne Speicher, über {applied.years} Jahre bei {number(
             applied.discount,
             1,
-          )} % Diskontsatz, mit Ersatz und laufenden Kosten. Lade- und Entladeleistung, Wirkungsgrad
-          und Standby bleiben wie eingestellt. {automaticCosts
+          )} % Diskontsatz, mit Ersatz und laufenden Kosten. Wirkungsgrad und Standby bleiben
+          wie eingestellt, die Lade- und Entladeleistung wächst mit der Größe, solange du keinen eigenen
+          Wert einträgst. {automaticCosts
             ? 'Preise nach derselben Orientierung wie dein Speicher.'
             : 'Preise mit deinem Preis je kWh hochgerechnet.'}
           {bestStorage
@@ -1600,7 +1635,7 @@ function download() {
               {#each tariffRows as row}
                 <tr class:current={row.selected}>
                   <th scope="row">{row.name}{row.selected ? ' (gewählt)' : ''}</th>
-                  <td>{currency(row.result.firstYear.exportRevenue + row.result.firstYear.bonusRevenue)}</td>
+                  <td>{currency(row.result.firstYear.exportRevenue)}</td>
                   <td>{currency(row.result.benefit)}</td>
                   <td>{signedCurrency(row.result.npv)}</td>
                   <td>{paybackText(row.result.payback)}</td>
@@ -1609,9 +1644,9 @@ function download() {
           </table>
         </div>
         <p class="field-hint">
-          Dieselbe Anlage und Energiebilanz, nur die Regeln für eingespeisten Strom wechseln. Ob für
-          2027 null, die Übergangszahlung des Entwurfs oder die Fortschreibung des bisherigen Satzes
-          gilt, ist offen. Die Tabelle zeigt, wie viel vom Ergebnis an dieser einen Annahme hängt,
+          Dieselbe Anlage und Energiebilanz, nur die Regeln für eingespeisten Strom wechseln. Für
+          Inbetriebnahmen ab 2027 gilt das EEG 2027, die Fördersätze unter dem Vorbehalt der
+          EU-Beihilfegenehmigung; die übrigen Zeilen sind Vergleichsfälle. Die Tabelle zeigt, wie viel vom Ergebnis an dieser einen Annahme hängt,
           unabhängig vom Strompreis darüber.
         </p>
       </section>

@@ -59,7 +59,8 @@ test('unmet home charging is reported rather than silently exceeding power', () 
 });
 test('tariff is weighted, follows the 2027 rule and is not extended without end', () => {
   near(tariffFor(15, '2026-10-28')?.rate as number, (10 * 0.077 + 5 * 0.0666) / 15);
-  near(tariffFor(8, '2027-03-01')?.rate as number, 0.052);
+  near(tariffFor(8, '2027-03-01')?.rate as number, 0.07);
+  assert.equal(tariffFor(20, '2027-03-01')?.rate, 0);
   near(tariffFor(8, '2027-01-15', 'current')?.rate as number, 0.077);
   near(tariffFor(8, '2027-03-01', 'current')?.rate as number, 0.0762);
   assert.equal(tariffFor(8, '2026-07-31'), null);
@@ -366,9 +367,10 @@ test('a second surface adds its yield per kWp; one surface leaves the profile un
 test('storage comparison matches the regular calculation for the chosen size', () => {
   const regular = calculate(profile, defaults);
   const [small, chosen] = compareStorage(profile, defaults, undefined, [
-    { battery: 3, batteryCost: 1700, batteryReplacement: 1300 },
+    { battery: 3, batteryPower: 1.5, batteryCost: 1700, batteryReplacement: 1300 },
     {
       battery: defaults.battery,
+      batteryPower: defaults.batteryPower,
       batteryCost: defaults.batteryCost,
       batteryReplacement: defaults.batteryReplacement,
     },

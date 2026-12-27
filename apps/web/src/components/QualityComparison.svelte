@@ -1,4 +1,5 @@
 <script lang="ts">
+import { run, Superseded } from '@/lib/solar/calc-client';
 import { currency as euro, number } from '@/lib/solar/format';
 import type { SolarProfile } from '@/lib/solar/model';
 import {
@@ -21,11 +22,25 @@ const clone = (v: QualityInputs): QualityInputs => ({ ...v, a: { ...v.a }, b: { 
 let input = $state<QualityInputs>(clone(qualityDefaults));
 let applied = $state<QualityInputs>(clone(qualityDefaults));
 const validation = $derived(validateQuality(input));
+let result = $state.raw(compareQuality(profile, qualityDefaults));
+let failed = $state(false);
+// Changes recalculate in a worker, so typing never waits; the delay bundles keystrokes.
 $effect(() => {
   const current = $state.snapshot(input);
-  if (!validation) applied = current;
+  if (validation) return;
+  const timer = setTimeout(async () => {
+    try {
+      result = await run({ kind: 'quality', profile, input: current });
+      applied = current;
+      failed = false;
+    } catch (error) {
+      if (error instanceof Superseded) return;
+      console.error('Qualitätsvergleich fehlgeschlagen', error);
+      failed = true;
+    }
+  }, 120);
+  return () => clearTimeout(timer);
 });
-const result = $derived(compareQuality(profile, applied));
 const value = $derived(valueSpec(result, applied.premium));
 const yields = $derived(yieldSpec(result));
 const parts: { key: keyof Variant; label: string }[] = [
@@ -82,7 +97,7 @@ const kwh = (n: number) => `${number(n)} kWh`;
         unit="% der kWp"
         max={100}
         step={10}
-        hint="60 % gelten für neue Anlagen ohne Steuerbox. Was darüber liegt, wird abgeregelt, wenn Haus und Speicher es nicht aufnehmen."
+        hint="Ohne Smart Meter und Steuerbox gelten für neue Dachanlagen ab 2027 50 %, bei Inbetriebnahme bis Ende 2026 60 %. Was darüber liegt, wird abgeregelt, wenn Haus und Speicher es nicht aufnehmen."
       />
     </fieldset>
     <fieldset class="input-section">
@@ -102,6 +117,9 @@ const kwh = (n: number) => `${number(n)} kWh`;
   <div class="results">
     {#if validation}<p class="error" role="alert">
         {validation} Angezeigt bleibt die letzte gültige Rechnung.
+      </p>{:else if failed}<p class="error" role="alert">
+        Die Berechnung ist fehlgeschlagen. Angezeigt bleibt die letzte Rechnung; bitte die Seite neu
+        laden.
       </p>{/if}
     <section class="result-summary" aria-labelledby="quality-title">
       <div class="summary-heading"><h2 id="quality-title">Was die bessere Variante bringt</h2></div>

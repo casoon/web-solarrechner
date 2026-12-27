@@ -4,6 +4,7 @@ import { runJob, type Scenario } from './calc-jobs';
 import { calculate, compareStorage } from './model';
 import { createPolicy, policyDefaults } from './policy';
 import { presetSetup, resolveCosts, storageOptions } from './presets';
+import { compareQuality, qualityDefaults } from './quality';
 import reference from './reference.json';
 
 const setup = presetSetup('family-house');
@@ -24,6 +25,27 @@ test('worker jobs return the same numbers as the direct calculation', () => {
   assert.deepEqual(
     runJob({ kind: 'storage', ...scenario, automatic: true, level: 'orientation' }, () => {}),
     compareStorage(reference, input, policy, storageOptions(input, true, 'orientation'))
+  );
+});
+
+test('storage power follows the size from 1.5 to 5 kW; an own power stays for every size', () => {
+  const powers = (base: typeof input) =>
+    storageOptions(base, true, 'orientation').map((o) => [o.battery, o.batteryPower]);
+  assert.deepEqual(powers(input), [
+    [3, 1.5],
+    [5, 2.5],
+    [7.5, 3.75],
+    [10, 5],
+    [15, 5],
+  ]);
+  assert.ok(powers({ ...input, batteryPower: 4 }).every(([, power]) => power === 4));
+});
+
+test('the quality job returns the same comparison as the direct calculation', () => {
+  const short = { ...qualityDefaults, years: 2 };
+  assert.deepEqual(
+    runJob({ kind: 'quality', profile: reference, input: short }, () => {}),
+    compareQuality(reference, short)
   );
 });
 

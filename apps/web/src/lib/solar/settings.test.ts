@@ -54,6 +54,18 @@ test('missing fields take the current values, unknown and mistyped fields are ig
   assert.equal('future' in read.input, false);
   assert.equal('extra' in read, false);
 });
+test('settings saved with the 2027 draft load as EEG 2027, whatever is chosen on the page', () => {
+  const file = structuredClone(settingsFile(base)) as unknown as {
+    settings: { policy: Record<string, unknown> };
+  };
+  Object.assign(file.settings.policy, { profile: 'draft', directMode: 'after' });
+  const read = readSettings(file, {
+    ...base,
+    policy: { ...base.policy, profile: 'zero', directMode: 'immediate' },
+  }) as Settings;
+  assert.equal(read.policy.profile, 'eeg2027');
+  assert.equal(read.policy.directMode, 'never');
+});
 test('newer versions, foreign files and invalid values are refused with a message', () => {
   const newer = { ...settingsFile(changed), version: settingsVersion + 1 };
   assert.match(String(readSettings(newer, base)), /neueren Version/);

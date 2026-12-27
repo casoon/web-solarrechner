@@ -11,7 +11,7 @@ import {
   surplusCharging,
   wallboxLabels,
 } from './model';
-import type { PolicyPlan } from './policy';
+import { type PolicyPlan, policyReservation } from './policy';
 import { cabinetPrice, type PriceLevel, type WorkOptions, workItems, workPrice } from './presets';
 import {
   billBreakdown,
@@ -616,7 +616,7 @@ function sensitivityPage(s: ReportSnapshot, current: Result, page: (title: strin
           gap(12),
           heading('Wenn sich die Einspeisevergütung ändert'),
           text(
-            'Gleiche Anlage und Energiebilanz, nur die Regeln für eingespeisten Strom wechseln. Ob für 2027 null, die Übergangszahlung des Entwurfs oder die Fortschreibung gilt, ist offen.',
+            'Gleiche Anlage und Energiebilanz, nur die Regeln für eingespeisten Strom wechseln. Für Inbetriebnahmen ab 2027 gilt das EEG 2027, die Fördersätze unter dem Vorbehalt der EU-Beihilfegenehmigung; die übrigen Zeilen sind Vergleichsfälle.',
             9
           ),
           gap(5),
@@ -624,7 +624,7 @@ function sensitivityPage(s: ReportSnapshot, current: Result, page: (title: strin
             ['Regel', 'Erlös 1. Jahr', 'Vorteil 1. Jahr', 'Kapitalwert', 'Positiver Saldo'],
             s.tariffs.map((t) => [
               `${t.name}${t.selected ? ' (gewählt)' : ''}`,
-              eur(t.result.firstYear.exportRevenue + t.result.firstYear.bonusRevenue),
+              eur(t.result.firstYear.exportRevenue),
               eur(t.result.benefit),
               signedEur(t.result.npv),
               paybackText(t.result.payback, i.years),
@@ -1144,7 +1144,7 @@ function policyDetails(
   current: ReturnType<typeof calculate>['with'],
   i: Inputs
 ): Element[] {
-  const revenue = current.firstYear.exportRevenue + current.firstYear.bonusRevenue;
+  const revenue = current.firstYear.exportRevenue;
   return [
     para(
       revenue > 0
@@ -1160,20 +1160,15 @@ function policyDetails(
       ['Annahme / Regel', 'Wert'],
       [
         ['Inbetriebnahme', policy.commission],
-        ['Anfangssatz (Übergang / Fest)', `${num(policy.rate * 100, 2)} ct/kWh`],
-        [
-          'Übergangsfrist endet vor',
-          policy.market && policy.eligible ? policy.transitionEnd : 'keine Übergangsphase',
-        ],
-        ['Direktmarkt im Modell ab', policy.market ? policy.marketStart : 'nicht gewählt'],
-        [
-          'Bonus für sonstige Direktvermarktung',
-          policy.market && policy.bonusRate > 0
-            ? `${num(policy.bonusRate * 100, 2)} ct/kWh bis vor ${policy.bonusEnd}`
-            : 'nicht angesetzt',
-        ],
+        ['Anfangssatz', `${num(policy.rate * 100, 2)} ct/kWh`],
+        ['Vergütungszeitraum endet vor', policy.supportEnd],
+        ['Direktvermarktung im Modell ab', policy.market ? policy.marketStart : 'nicht gewählt'],
         ['Marktpreis in vergüteten Zeiten (Annahme)', `${num(policy.marketPrice * 100, 2)} ct/kWh`],
         ['Solar-Jahresmarktwert (Annahme)', `${num(policy.solarMarketValue * 100, 2)} ct/kWh`],
+        [
+          'Abzug bei Marktwertdurchleitung ab 20 kW (Annahme)',
+          `${num(policy.passThroughFee * 100, 2)} ct/kWh, mit Smart Meter die Hälfte`,
+        ],
         [
           'Vermarktung variabel / fix (Annahmen)',
           `${num(policy.marketingFee * 100, 2)} ct/kWh / ${eur(policy.marketingCost)} pro Jahr`,
@@ -1194,10 +1189,7 @@ function policyDetails(
         ],
         ['Negativpreis-Sensitivität', `${num(i.negativeShare)} % unbezahlter Export`],
         ['Bei festen Sätzen aktiv ab', policy.negativeFrom],
-        [
-          'Jahr 1: Erlös / Bonus',
-          `${eur(current.firstYear.exportRevenue)} / ${eur(current.firstYear.bonusRevenue)}`,
-        ],
+        ['Jahr 1: Erlös', eur(current.firstYear.exportRevenue)],
         [
           'Jahr 1: Vermarktung / Technikbetrieb',
           `${eur(current.firstYear.marketingCost)} / ${eur(current.firstYear.technologyCost)}`,
@@ -1206,7 +1198,7 @@ function policyDetails(
     ),
     gap(),
     para(
-      '2027-Regeln sind ein nicht beschlossener Entwurf. Übergangszahlung endet am Ende des 36. Folgemonats, Bonus am Ende des 48. Folgemonats der ersten Direktvermarktung. Bei späterer Technik kann nach dem Übergang eine unbezahlte Phase entstehen. Ab 25 kW ist die Marktprämie über einen angenommenen jährlichen Marktwert vereinfacht; keine garantierte Verkaufspreisuntergrenze.',
+      `${policyReservation} Unter 20 kW zahlt der Netzbetreiber eine feste Einspeisevergütung, ab 20 kW den Jahresmarktwert abzüglich Vermarktungskosten. Die Sätze sinken für spätere Inbetriebnahmen ab August 2027 halbjährlich um 1 %. Die Marktprämie der Direktvermarktung rechnet mit einem angenommenen Jahresmarktwert; keine garantierte Verkaufspreisuntergrenze.`,
       9
     ),
     gap(),
@@ -1218,7 +1210,7 @@ function policyDetails(
     ),
     gap(),
     {
-      ...text('Primärquelle: Bundestagsdrucksache 21/7867 (Regierungsentwurf)', 9),
+      ...text('Primärquelle: EEG 2027, BGBl. 2026 I Nr. 426 vom 23.12.2026', 9),
       url: policy.source,
     } as Element,
   ];

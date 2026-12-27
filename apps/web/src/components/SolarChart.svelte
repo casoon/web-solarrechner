@@ -1,5 +1,20 @@
-<script lang="ts">
+<script lang="ts" module>
 import type { ChartRenderer } from '@casoon/chartlet/wasm';
+
+/** One download and one compiled renderer for all charts of a page. */
+let shared: Promise<ChartRenderer> | undefined;
+async function loadRenderer() {
+  const [api, asset] = await Promise.all([
+    import('@casoon/chartlet/wasm'),
+    import('@casoon/chartlet/chartlet.wasm?url'),
+  ]);
+  const response = await fetch(asset.default);
+  if (!response.ok) throw new Error('Chartlet-Datei nicht erreichbar');
+  return api.createRenderer(await WebAssembly.compile(await response.arrayBuffer()));
+}
+</script>
+
+<script lang="ts">
 import { onMount } from 'svelte';
 
 let {
@@ -11,14 +26,13 @@ let renderer = $state<ChartRenderer>();
 let error = $state('');
 onMount(() => {
   let disposed = false;
-  Promise.all([import('@casoon/chartlet/wasm'), import('@casoon/chartlet/chartlet.wasm?url')])
-    .then(async ([api, asset]) => {
-      const response = await fetch(asset.default);
-      if (!response.ok) throw new Error('Chartlet-Datei nicht erreichbar');
-      const module = await WebAssembly.compile(await response.arrayBuffer());
-      if (!disposed) renderer = api.createRenderer(module);
+  shared ??= loadRenderer();
+  shared
+    .then((loaded) => {
+      if (!disposed) renderer = loaded;
     })
-    .catch(() => {
+    .catch((cause) => {
+      console.error('Diagramm-Modul nicht geladen', cause);
       if (!disposed)
         error =
           'Das Diagramm konnte nicht geladen werden. Die Werte stehen weiterhin in den Tabellen.';
@@ -41,7 +55,8 @@ const chart = $derived.by(() => {
       .map(([name, value]) => `--chartlet-${name}:${value}`)
       .join(';');
     return palette ? rendered.replace('<svg ', `<svg style="${palette}" `) : rendered;
-  } catch {
+  } catch (cause) {
+    console.error(`Diagramm ${id} nicht darstellbar`, cause);
     return '';
   }
 });
@@ -58,7 +73,7 @@ const chart = $derived.by(() => {
   tabindex={scrollable ? 0 : undefined}
   aria-busy={!renderer && !error}
 >
-  {#if chart}{@html chart}{:else}<p class="chart-status">
+  {#if chart}{@html chart}{:else}<p class="chart-status" class:error={error || renderer}>
       {error ||
         (renderer
           ? 'Diagrammdaten nicht darstellbar. Bitte die Tabelle verwenden.'

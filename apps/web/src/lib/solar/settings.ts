@@ -39,12 +39,22 @@ const choices: Record<string, readonly string[]> = {
   wallbox: ['switching', 'three', 'single'],
   batteryGrade: ['basic', 'standard', 'premium'],
   cabinet: ['ready', 'upgrade', 'new'],
-  profile: ['draft', 'current', 'zero', 'manual'],
-  directMode: ['after', 'immediate'],
+  profile: ['eeg2027', 'current', 'zero', 'manual'],
+  directMode: ['never', 'immediate'],
+};
+/** Values of saved settings from before the EEG 2027 was passed, by field. */
+const renamed: Record<string, Record<string, string>> = {
+  profile: { draft: 'eeg2027' },
+  directMode: { after: 'never' },
 };
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+function mergeText(fallback: string, raw: unknown, key: string): string {
+  if (typeof raw !== 'string') return fallback;
+  const value = renamed[key]?.[raw] ?? raw;
+  return !choices[key] || choices[key].includes(value) ? value : fallback;
+}
 /** Takes each known field from `raw` when it has the fallback's type, otherwise the fallback. */
 function merge<T>(fallback: T, raw: unknown, key = ''): T {
   if (isObject(fallback)) {
@@ -55,10 +65,7 @@ function merge<T>(fallback: T, raw: unknown, key = ''): T {
   }
   if (typeof fallback === 'number')
     return (typeof raw === 'number' && Number.isFinite(raw) ? raw : fallback) as T;
-  if (typeof fallback === 'string')
-    return (
-      typeof raw === 'string' && (!choices[key] || choices[key].includes(raw)) ? raw : fallback
-    ) as T;
+  if (typeof fallback === 'string') return mergeText(fallback, raw, key) as T;
   return (typeof raw === typeof fallback ? raw : fallback) as T;
 }
 /** Extra budgets are optional numbers per work item, so they are taken as they come. */

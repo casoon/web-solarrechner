@@ -360,6 +360,10 @@ export function resolveCosts(input: Inputs, work: WorkOptions, level: PriceLevel
   }
   return resolved;
 }
+/** Usual power for a storage size: half its capacity per hour, 1.5 to 5 kW; plug-in systems 0.8 kW. */
+export function storagePower(battery: number, mode: Inputs['mode']): number {
+  return mode === 'balcony' ? 0.8 : Math.min(5, Math.max(1.5, (battery || 0) / 2));
+}
 export function presetSetup(
   id: string,
   level: PriceLevel = 'orientation'
@@ -375,7 +379,7 @@ export function presetSetup(
     installation: estimate.installation,
     electrics: estimate.electrics,
     batteryCost: estimate.batteryCost,
-    batteryPower: balcony ? 0.8 : Math.min(5, Math.max(1.5, values.battery / 2)),
+    batteryPower: storagePower(values.battery, values.mode),
     running: balcony ? 10 : Math.round(60 + values.kwp * 6),
     inverterReplacement: balcony ? 150 : 1200,
     batteryReplacement: round(estimate.batteryCost * 0.75),
@@ -384,7 +388,7 @@ export function presetSetup(
   return { input, work: { ...defaultWork, ...preset.work, overrides: {} } };
 }
 
-/** Typical sizes around the chosen one; same power, efficiency and standby, prices per size. */
+/** Typical sizes around the chosen one: power and price per size, an own power stays; same efficiency. */
 export function storageOptions(
   base: Inputs,
   automatic: boolean,
@@ -393,6 +397,7 @@ export function storageOptions(
   const sizes = base.mode === 'balcony' ? [1, 2, 3, 4] : [3, 5, 7.5, 10, 15];
   const perKwh = base.battery > 0 ? base.batteryCost / base.battery : 0;
   const replaceShare = base.batteryCost ? base.batteryReplacement / base.batteryCost : 0.75;
+  const ownPower = base.batteryPower !== storagePower(base.battery, base.mode);
   return [...new Set([...sizes, base.battery])]
     .filter((size) => size > 0)
     .sort((a, b) => a - b)
@@ -400,6 +405,7 @@ export function storageOptions(
       if (battery === base.battery)
         return {
           battery,
+          batteryPower: base.batteryPower,
           batteryCost: base.batteryCost,
           batteryReplacement: base.batteryReplacement,
         };
@@ -407,7 +413,12 @@ export function storageOptions(
         automatic || !perKwh
           ? estimateCosts({ ...base, battery }, level).batteryCost
           : Math.round(perKwh * battery);
-      return { battery, batteryCost, batteryReplacement: Math.round(batteryCost * replaceShare) };
+      return {
+        battery,
+        batteryPower: ownPower ? base.batteryPower : storagePower(battery, base.mode),
+        batteryCost,
+        batteryReplacement: Math.round(batteryCost * replaceShare),
+      };
     });
 }
 /**

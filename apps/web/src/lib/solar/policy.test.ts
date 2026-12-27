@@ -7,8 +7,7 @@ import {
   policyDefaults,
   policyExportLimit,
   policyYear,
-  transitionEligible,
-  transitionRate,
+  roofRates,
   validatePolicy,
 } from './policy';
 import profile from './reference.json';
@@ -29,50 +28,71 @@ test('published dates end in 2026; commissioning in 2026 keeps its calendar supp
   assert.equal(future.published, false);
   assert.ok(future.name.includes('Annahme'));
 });
-test('draft transition and bonus end at the calendar-month boundaries from the actual text', () => {
+test('EEG 2027 pays small roofs one tariff per cohort although reference value and deduction change', () => {
   const p = createPolicy(input, '2027-01-15', budget);
-  near(p.rate, 0.052);
-  assert.equal(p.transitionEnd, '2030-02-01');
-  assert.equal(p.marketStart, '2030-02-01');
-  assert.equal(p.bonusEnd, '2034-03-01');
-  assert.equal(exportTerms(p, input, '2030-01-31').phase, 'Übergangszahlung');
-  near(exportTerms(p, input, '2030-02-01').bonus, 0.015);
-  near(exportTerms(p, input, '2034-02-01').bonus, 0.015);
-  assert.equal(exportTerms(p, input, '2034-03-01').bonus, 0);
-  assert.equal(
-    createPolicy(input, '2027-01-15', { ...budget, directMode: 'immediate' }).marketStart,
-    '2027-01-15'
+  assert.equal(p.name, 'EEG 2027');
+  near(p.rate, 0.07);
+  for (const date of ['2027-01-15', '2028-12-31', '2029-01-01', '2030-01-01', '2047-12-01']) {
+    near(exportTerms(p, input, date).rate, 0.07);
+    assert.equal(exportTerms(p, input, date).phase, 'Einspeisevergütung');
+  }
+  assert.equal(p.supportEnd, '2048-01-01');
+  assert.equal(exportTerms(p, input, '2048-01-01').rate, 0);
+  const at = (commission: string, date: string) => roofRates(8, commission, date);
+  near(at('2028-12-31', '2028-12-31').direct, 0.0776); // 8 ct after three steps
+  near(at('2027-07-31', '2028-01-01').direct, 0.08);
+  near(at('2027-07-31', '2029-01-01').direct, 0.075);
+  near(at('2027-07-31', '2030-01-01').direct, 0.074);
+});
+test('degression lowers the reference value of later cohorts every six months from August 2027', () => {
+  const start = (commission: string) => roofRates(8, commission, commission);
+  near(start('2027-07-31').feedIn, 0.07);
+  near(start('2027-08-01').direct, 0.0792);
+  near(start('2027-08-01').feedIn, 0.0692);
+  near(start('2028-02-01').direct, 0.0784);
+  // 2029: 7 ct after three steps = 6.79 ct, less 0.5 ct; 2030: 6.4 ct after five steps = 6.09 ct, less 0.4 ct.
+  near(start('2029-01-01').feedIn, 0.0629);
+  near(start('2030-01-01').feedIn, 0.0569);
+  near(roofRates(8, '2029-01-01', '2030-01-01').direct, 0.067);
+});
+test('20 kW is the threshold for tariff, pass-through and permanent export limit', () => {
+  const below = { ...input, kwp: 19.99 };
+  const above = { ...input, kwp: 20 };
+  const small = createPolicy(below, '2027-01-01', { ...budget, technologyYear: 3 });
+  const large = createPolicy(above, '2027-01-01', { ...budget, technologyYear: 3 });
+  assert.equal(exportTerms(small, below, '2027-01-01').phase, 'Einspeisevergütung');
+  assert.equal(exportTerms(large, above, '2027-01-01').phase, 'Marktwertdurchleitung');
+  // Marketing costs are halved once the smart meter works.
+  near(exportTerms(large, above, '2028-12-31').rate, 0.04 - 0.007);
+  near(exportTerms(large, above, '2029-01-01').rate, 0.04 - 0.0035);
+  const high = createPolicy(above, '2027-01-01', { ...budget, solarMarketValue: 0.2 });
+  near(exportTerms(high, above, '2027-01-01').rate, 0.1 - 0.0035);
+  assert.deepEqual(
+    [1, 2, 3, 20].map((year) => policyExportLimit(small, below, year)),
+    [50, 50, 100, 100]
+  );
+  assert.deepEqual(
+    [1, 3, 20].map((year) => policyExportLimit(large, above, year)),
+    [50, 50, 50]
   );
 });
-test('thresholds and degression distinguish cohorts and the 25 kW market-premium case', () => {
-  assert.equal(transitionEligible(30, '2027-01-01'), true);
-  assert.equal(transitionEligible(25, '2028-01-01'), false);
-  assert.equal(transitionEligible(24.99, '2028-01-01'), true);
-  assert.equal(transitionEligible(7, '2029-01-01'), false);
-  assert.equal(transitionEligible(6.99, '2030-01-01'), true);
-  near(transitionRate('2027-07-31').transition, 0.052);
-  near(transitionRate('2027-08-01').transition, 0.0514);
-  near(transitionRate('2028-02-01').transition, 0.0508);
-  const p = createPolicy({ ...input, kwp: 25 }, '2028-01-01', budget);
-  assert.equal(p.marketStart, '2028-01-01');
-  assert.equal(p.bonusRate, 0);
-  near(exportTerms(p, { ...input, kwp: 25 }, '2028-01-01').rate, 0.0614);
-});
-test('monthly revenues and fees split a mixed operating year without repeating the bonus', () => {
-  const p = createPolicy(input, '2027-01-01', budget);
+test('direct marketing earns sales price plus premium, with fees only while it runs', () => {
+  const direct = { ...budget, directMode: 'immediate' as const, technologyYear: 2 };
+  const p = createPolicy(input, '2027-01-01', direct);
   const e = simulate(profile, input, 0);
   const uniform = { ...e, export: 1200, monthly: e.monthly.map((m) => ({ ...m, export: 100 })) };
+  assert.equal(p.marketStart, '2028-01-01');
+  // Until the technology works, the grid operator pays the tariff.
   const first = policyYear(p, input, uniform, 1);
-  near(first.exportRevenue, 62.4);
-  near(first.bonusRevenue, 0);
+  near(first.exportRevenue, 1200 * 0.07);
   near(first.marketingCost, 0);
-  const fourth = policyYear(p, input, uniform, 4);
-  near(fourth.exportRevenue, 100 * 0.052 + 1100 * 0.04);
-  near(fourth.bonusRevenue, 1100 * 0.015);
-  near(fourth.marketingCost, 1100 * 0.005 + (120 * 11) / 12);
-  const ninth = policyYear(p, input, uniform, 9);
-  near(ninth.bonusRevenue, 0);
-  near(ninth.exportRevenue, 48);
+  const second = policyYear(p, input, uniform, 2);
+  near(second.exportRevenue, 1200 * 0.08);
+  near(second.marketingCost, 1200 * 0.005 + 120);
+  near(policyYear(p, input, uniform, 3).exportRevenue, 1200 * 0.075);
+  near(policyYear(p, input, uniform, 4).exportRevenue, 1200 * 0.074);
+  // After the support period only the assumed sales price is left.
+  near(exportTerms(p, input, '2048-01-01').rate, 0.04);
 });
 test('calendar energy allocation conserves annual export for late-month and leap-day commissioning', () => {
   const e = simulate(profile, input, 0);
@@ -89,22 +109,33 @@ test('negative-price share starts after metering year for fixed rates and immedi
   const own = { ...input, negativeShare: 20 };
   const p = createPolicy(own, '2027-07-01', { ...budget, technologyYear: 3 });
   assert.equal(p.negativeFrom, '2030-01-01');
-  near(exportTerms(p, own, '2029-12-01').rate, 0.052);
-  near(exportTerms(p, own, '2030-01-01').rate, 0.052 * 0.8);
+  near(exportTerms(p, own, '2029-12-01').rate, 0.07);
+  near(exportTerms(p, own, '2030-01-01').rate, 0.07 * 0.8);
   const direct = createPolicy(own, '2027-07-01', {
     ...budget,
     directMode: 'immediate',
     technologyYear: 1,
   });
-  near(exportTerms(direct, own, '2027-07-01').bonus, 0.015 * 0.8);
+  near(exportTerms(direct, own, '2027-07-01').rate, 0.08 * 0.8);
+  near(direct.rate, 0.08);
   const small = { ...own, kwp: 1.9 };
-  near(exportTerms(createPolicy(small, '2027-01-01', budget), small, '2029-01-01').rate, 0.052);
+  near(exportTerms(createPolicy(small, '2027-01-01', budget), small, '2029-01-01').rate, 0.07);
 });
 test('technical limits, mandatory budgets and loan principal count each cost exactly once', () => {
   const own = { ...input, kwp: 8, loanPercent: 100, interest: 0, battery: 0 };
   const p = createPolicy(own, '2027-01-01', policyDefaults);
-  assert.equal(policyExportLimit(p, own, 1), 50);
-  assert.equal(policyExportLimit(p, own, 10), 50);
+  assert.equal(policyExportLimit(p, own, 1), 100);
+  // Up to 2 kW no smart meter is due, so nothing lifts the limit.
+  const tiny = { ...own, kwp: 2 };
+  assert.equal(policyExportLimit(createPolicy(tiny, '2027-01-01', policyDefaults), tiny, 10), 50);
+  // An own rate from 2027 on follows the same technical rules; the old EEG carried on keeps its own.
+  const rules = (profile: 'manual' | 'zero' | 'current') =>
+    policyExportLimit(
+      createPolicy(own, '2027-01-01', { ...policyDefaults, profile, technologyYear: 3 }),
+      own,
+      1
+    );
+  assert.deepEqual([rules('manual'), rules('zero'), rules('current')], [50, 50, 60]);
   const current = createPolicy(own, '2026-10-29', {
     ...policyDefaults,
     profile: 'current',
@@ -122,7 +153,7 @@ test('technical limits, mandatory budgets and loan principal count each cost exa
   near(later.cashflows[2].technologyCost, 0);
   near(later.cashflows[3].technologyCost, 100);
 });
-test('zero-export-revenue and balcony cases have no market bonus or fees', () => {
+test('zero-export-revenue and balcony cases have no market revenue or fees', () => {
   const e = simulate(profile, input, 0);
   const zero = policyYear(
     createPolicy(input, '2027-01-01', { ...budget, profile: 'zero' }),
@@ -130,16 +161,13 @@ test('zero-export-revenue and balcony cases have no market bonus or fees', () =>
     e,
     8
   );
-  near(zero.exportRevenue + zero.bonusRevenue + zero.marketingCost, 0);
+  near(zero.exportRevenue + zero.marketingCost, 0);
   const b = { ...input, mode: 'balcony' as const, kwp: 1.8 };
   const p = createPolicy(b, '2027-01-01', policyDefaults);
   assert.equal(p.setupCost, 0);
   assert.equal(p.technologyNeeded, false);
   const result = policyYear(p, b, e, 8);
-  near(
-    result.exportRevenue + result.bonusRevenue + result.marketingCost + result.technologyCost,
-    0
-  );
+  near(result.exportRevenue + result.marketingCost + result.technologyCost, 0);
 });
 test('all electricity-price comparisons preserve the same policy cashflows', () => {
   const own = { ...input, priceChange: 2 };
@@ -157,18 +185,11 @@ test('incomplete policy budgets and impossible dates are rejected', () => {
   assert.equal(validatePolicy(policyDefaults, '2027-01-01'), null);
 });
 
-test('direct marketing waits for operational technology; expired transition becomes unpaid', () => {
-  const p = createPolicy(input, '2027-01-01', { ...budget, technologyYear: 5 });
-  assert.equal(p.marketStart, '2031-01-01');
-  const gap = exportTerms(p, input, '2030-02-01');
-  assert.equal(gap.rate + gap.bonus, 0);
-  assert.equal(gap.phase, 'Unentgeltlich bis Direktmarkt');
-});
-
 test('market premium uses a separate reference value, not a guaranteed sales-price floor', () => {
   const own = { ...input, kwp: 25 };
   const p = createPolicy(own, '2028-01-01', {
     ...budget,
+    directMode: 'immediate',
     marketPrice: 0.03,
     solarMarketValue: 0.04,
   });

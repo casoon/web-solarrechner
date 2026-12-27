@@ -5,8 +5,10 @@ import {
   type PolicyProfile,
   policyChecked,
   policyExportLimit,
+  policyReservation,
   policySource,
   type PolicySettings as Settings,
+  smallRoofLimit,
 } from '@/lib/solar/policy';
 import NumberField from './NumberField.svelte';
 
@@ -16,6 +18,7 @@ let {
   plan,
 }: { settings: Settings; input: Inputs; plan: PolicyPlan } = $props();
 const ct = (n: number) => (n * 100).toLocaleString('de-DE', { maximumFractionDigits: 2 });
+const small = $derived(input.kwp < smallRoofLimit);
 const before = (date: string) =>
   new Date(Date.parse(date) - 86400000).toLocaleDateString('de-DE', { timeZone: 'UTC' });
 </script>
@@ -29,40 +32,33 @@ const before = (date: string) =>
     if (settings.profile !== 'manual') input.tariff = 0;
   }}
 >
-  <option value="draft">EEG-2027-Entwurf (nicht beschlossen)</option>
-  <option value="current">Veröffentlichte Regeln / bisheriges EEG fortgeschrieben</option>
+  <option value="eeg2027">Geltendes Recht (ab 2027: EEG 2027)</option>
+  <option value="current">Bisheriges EEG, ab 2027 fortgeschrieben</option>
   <option value="zero">Nullerlös: keine Einnahmen aus Einspeisung</option>
   <option value="manual">Eigener fester Vergütungssatz</option>
 </select>
 <p class="tariff-line"><strong>{plan.name}</strong></p>
-{#if plan.effective === 'draft'}
-  {#if plan.eligible && settings.directMode === 'after'}
-    <p class="field-hint">
-      Übergangszahlung {ct(plan.rate)} ct/kWh bis {before(plan.transitionEnd)}, Direktvermarktung im
-      Modell ab {plan.marketStart} (frühestens mit betriebsbereiter Technik). Frist: Ende des 36. Folgemonats
-      der Inbetriebnahme.
-    </p>
-  {:else}<p class="field-hint">
-      Direktvermarktung im Modell ab {plan.marketStart}, frühestens mit betriebsbereiter Technik. {plan.eligible
-        ? 'Der Übergang wird bewusst übersprungen.'
-        : 'Für diese Kombination aus Leistung und Datum sieht der Entwurf keine Übergangszahlung vor.'}
-    </p>{/if}
+{#if plan.effective === 'eeg2027'}
   <p class="field-hint">
-    {#if input.kwp < 25}In der sonstigen Direktvermarktung zusätzlich 1,5 ct/kWh Bonus bis {before(
-        plan.bonusEnd,
-      )} (48. Folgemonat der ersten Direktvermarktung).{:else}Ab 25 kW: vereinfachte Marktprämie auf
-      Basis von {ct(plan.premium)} ct/kWh anzulegendem Wert bis {before(plan.supportEnd)};
-      jährlicher Marktwert als Annahme.{/if} Markterlöse und Entgelte sind veränderbare Annahmen.
+    {#if plan.market}Direktvermarktung im Modell ab {plan.marketStart}, sobald die Technik betriebsbereit
+      ist: Marktpreis plus Marktprämie bis {before(plan.supportEnd)}. Markterlöse und Entgelte sind
+      veränderbare Annahmen.{:else if small}Feste Einspeisevergütung von {ct(plan.rate)} ct/kWh bis
+      {before(plan.supportEnd)}. Der Satz gilt für Dachanlagen unter 20 kW und sinkt für spätere
+      Inbetriebnahmen ab August 2027 halbjährlich.{:else}Ab 20 kW gibt es keine feste Vergütung. Der
+      Netzbetreiber zahlt den Jahresmarktwert abzüglich Vermarktungskosten, im Modell anfangs {ct(
+        plan.rate,
+      )} ct/kWh, bis {before(plan.supportEnd)}. Der Marktwert ist eine veränderbare Annahme.{/if}
   </p>
+  <p class="field-hint">{policyReservation}</p>
 {:else if plan.effective === 'current'}
   <p class="field-hint">
     {ct(plan.rate)} ct/kWh bis {before(plan.supportEnd)}. {plan.published
       ? 'Veröffentlichte Sätze für Inbetriebnahmen 01.08.–31.12.2026; spätere Reformen setzen diese Modell-Bestandsanlage nicht auf null.'
-      : 'Ab 2027 nur ein Fortführungsszenario mit halbjährlicher Degression. Kein veröffentlichter oder garantierter künftiger Satz.'}
+      : 'Nur ein Vergleich: Für Inbetriebnahmen ab 2027 gilt das EEG 2027, nicht dieser fortgeschriebene Satz.'}
   </p>
 {:else if plan.effective === 'zero'}<p class="field-hint">
     Bewusstes Vergleichsszenario ohne Einspeiseerlös. Für Neuanlagen ab 2027 gelten hier dieselben
-    technischen Entwurfsannahmen (50-%-Limit), damit sich der Erlöseinfluss vergleichen lässt.
+    technischen Regeln wie im EEG 2027, damit sich der Erlöseinfluss vergleichen lässt.
   </p>
 {:else}<NumberField
     label="Eigener Einspeisetarif"
@@ -73,9 +69,11 @@ const before = (date: string) =>
     hint="Fester Modellwert bis Ende des 20. Kalenderjahres nach Inbetriebnahme, keine Rechtsprognose."
   />{/if}
 <p class="field-hint">
-  Exportlimit im ersten Betriebsjahr: <strong>{policyExportLimit(plan, input, 1)} %</strong>. {plan.draft
-    ? 'Im Entwurf dauerhaft 50 % der installierten PV-Leistung am Netzanschluss, auch mit Mess-/Steuertechnik.'
-    : 'Im bisherigen EEG-Szenario 60 % bis zur hier angenommenen betriebsbereiten Mess-/Steuertechnik, danach 100 %.'}
+  Exportlimit im ersten Betriebsjahr: <strong>{policyExportLimit(plan, input, 1)} %</strong>. {#if !plan.law2027}Im
+    bisherigen EEG 60 % bis zur hier angenommenen betriebsbereiten Mess-/Steuertechnik, danach 100 %.{:else if small}Im
+    EEG 2027 unter 20 kW 50 % der Modulleistung, bis Smart Meter und Steuertechnik betriebsbereit sind,
+    danach ohne Grenze.{:else}Im EEG 2027 ab 20 kW dauerhaft 50 % der Modulleistung, auch mit Smart
+    Meter und Steuertechnik.{/if}
   Das ist kein pauschaler Jahresertragsabschlag.
 </p>
 {#if !settings.automaticLimit}<p class="field-hint">
@@ -84,43 +82,53 @@ const before = (date: string) =>
   </p>{/if}
 <details>
   <summary>Genauer: Erlösphasen, Marktpreise und Technikbudgets</summary>
-  {#if plan.effective === 'draft'}
-    <label for="direct-mode">Start der Direktvermarktung</label>
+  {#if plan.effective === 'eeg2027'}
+    <label for="direct-mode">Verkauf des eingespeisten Stroms</label>
     <select id="direct-mode" bind:value={settings.directMode}>
-      <option value="after">Nach der möglichen Übergangszahlung</option>
-      <option value="immediate">Sofort ab Inbetriebnahme</option>
+      <option value="never">
+        {small ? 'Feste Einspeisevergütung vom Netzbetreiber' : 'Marktwert über den Netzbetreiber'}
+      </option>
+      <option value="immediate">Direktvermarktung mit Marktprämie</option>
     </select>
-    <NumberField
-      label="Angenommener Marktpreis in vergüteten Zeiten"
-      bind:value={settings.marketPrice}
-      unit="€/kWh"
-      max={0.3}
-      step={0.005}
-      hint="Beispiel 0,04 = 4 ct/kWh. Kein garantierter Marktpreis; für unbezahlte Zeiten wird 0 angesetzt."
-    />
-    {#if input.kwp >= 25}<NumberField
+    {#if plan.market || !small}<NumberField
         label="Angenommener Solar-Jahresmarktwert"
         bind:value={settings.solarMarketValue}
         unit="€/kWh"
         max={0.3}
         step={0.005}
-        hint="Referenz für die vereinfachte Marktprämie, getrennt vom eigenen Verkaufspreis. Kein garantierter Mindest-Verkaufspreis."
+        hint="Durchschnittlicher Börsenwert von Solarstrom in einem Jahr. Grundlage der Marktprämie und der Zahlung des Netzbetreibers ab 20 kW (dort höchstens 10 ct/kWh). 2025 waren es 4,5 ct."
       />{/if}
-    <NumberField
-      label="Variables Direktvermarktungsentgelt"
-      bind:value={settings.marketingFee}
-      unit="€/kWh"
-      max={0.1}
-      step={0.001}
-      hint="Wird für jede vermarktete kWh abgezogen, auch in unbezahlten Zeiten."
-    />
-    <NumberField
-      label="Fixkosten Direktvermarktung"
-      bind:value={settings.marketingCost}
-      unit="€/Jahr"
-      max={2000}
-      hint="Eigenes Budget nur ab Beginn der Direktvermarktung. Kein Lieferantenangebot."
-    />
+    {#if !small}<NumberField
+        label="Abzug des Netzbetreibers für die Vermarktung"
+        bind:value={settings.passThroughFee}
+        unit="€/kWh"
+        max={0.1}
+        step={0.001}
+        hint="Wird jährlich veröffentlicht, für 2025 0,715 ct/kWh; mit Smart Meter die Hälfte. Der Wert für künftige Jahre ist eine Annahme."
+      />{/if}
+    {#if plan.market}<NumberField
+        label="Angenommener Marktpreis in vergüteten Zeiten"
+        bind:value={settings.marketPrice}
+        unit="€/kWh"
+        max={0.3}
+        step={0.005}
+        hint="Beispiel 0,04 = 4 ct/kWh. Kein garantierter Marktpreis; für unbezahlte Zeiten wird 0 angesetzt."
+      />
+      <NumberField
+        label="Variables Direktvermarktungsentgelt"
+        bind:value={settings.marketingFee}
+        unit="€/kWh"
+        max={0.1}
+        step={0.001}
+        hint="Wird für jede vermarktete kWh abgezogen, auch in unbezahlten Zeiten."
+      />
+      <NumberField
+        label="Fixkosten Direktvermarktung"
+        bind:value={settings.marketingCost}
+        unit="€/Jahr"
+        max={2000}
+        hint="Eigenes Budget nur ab Beginn der Direktvermarktung. Kein Lieferantenangebot."
+      />{/if}
   {/if}
   <NumberField
     label="Mess-/Steuertechnik betriebsbereit ab Betriebsjahr"
@@ -132,7 +140,7 @@ const before = (date: string) =>
   />
   <p class="field-hint">
     {plan.technologyNeeded
-      ? 'Zusatzbudgets werden berücksichtigt: im Entwurf grundsätzlich über 2 kW bzw. für Direktvermarktung; im bisherigen Szenario über 7 kW.'
+      ? 'Zusatzbudgets werden berücksichtigt: im EEG 2027 über 2 kW und für Direktvermarktung, im bisherigen EEG über 7 kW.'
       : 'Für diesen Fall sind hier keine zusätzlichen Pflicht-Technikbudgets angesetzt.'} Alle folgenden
     Preise sind eigene Schätzungen. Bereits vorhandene oder im Angebot enthaltene Leistungen auf 0 setzen;
     Zählerschrankkosten sind separat.
@@ -171,7 +179,7 @@ const before = (date: string) =>
     bind:value={input.negativeShare}
     unit="%"
     max={100}
-    hint="Kein gesetzlicher Pauschalabzug. Anteil unbezahlter Einspeisung: bei Übergangs-/Festvergütung im Modell ab Kalenderjahr nach Technik-Einbau, bei Direktvermarktung ab Start. Unter 2 kW ist keine BNetzA-Auslösefestlegung modelliert."
+    hint="Kein gesetzlicher Pauschalabzug. Anteil unbezahlter Einspeisung: bei Zahlung durch den Netzbetreiber im Modell ab Kalenderjahr nach Technik-Einbau, bei Direktvermarktung ab Start. Unter 2 kW ist keine BNetzA-Auslösefestlegung modelliert."
   />
   <p class="field-hint">
     Die Erlösphasen werden kalendarisch über Monatsmittel gerechnet. Innerhalb eines Monats wird
@@ -180,8 +188,8 @@ const before = (date: string) =>
     modelliert.
   </p>
   <p class="field-hint">
-    Prüfstand {policyChecked}:
-    <a href={policySource}>Regierungsentwurf 21/7867</a>. Die Reform ist noch nicht beschlossen: Bundestag, Bundesrat und EU-Genehmigung stehen aus, Änderungen am Entwurf sind möglich: Fachpolitiker der Koalition haben sich laut pv magazine (16.11.2026) vorläufig darauf verständigt, die Einspeisevergütung bis 25 kW zu erhalten und das 50-%-Limit erst ab 26 kW einzuführen. Das ist nicht final und im Modell nicht abgebildet.
+    Prüfstand {policyChecked}: <a href={policySource}>EEG 2027, BGBl. 2026 I Nr. 426</a> vom
+    23.12.2026, in Kraft ab 01.01.2027.
     <a href="/de/about/">Quellen und Modellgrenzen</a>
   </p>
 </details>

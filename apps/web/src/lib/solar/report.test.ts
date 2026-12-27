@@ -24,7 +24,7 @@ test('all presets render ten PDF pages (one more with a loan, one more with cars
       selectedBattery: true,
       commission: '2026-10-28',
       autoTariff: true,
-      tariffBasis: 'Kabinettsentwurf vom 29.07.2026, noch nicht beschlossen',
+      tariffBasis: 'EEG 2027',
       stale: true,
       created: '29.10.2026, 12:00 (Europe/Berlin)',
     });
